@@ -1,40 +1,41 @@
 /* ============================================================
    The Knife Codex — knife drawings
    One drawing per Codex knife, in millimetres, so every knife is
-   shown to the same scale. x = 0 is the heel, y = 0 the spine.
+   shown to the same scale. Profiles are measured from side-on photos of
+   real knives. x = 0 is the heel, y = 0 the spine.
      top   = spine from the heel to the tip
      edge  = cutting edge from the tip back to the heel
      h     = blade height at the heel, bevel = height of the bevel
      wood  = handle: 'dark' (walnut) or 'light' (ho wood)
    ============================================================ */
 const KNIFE_ART = {
-  gyuto:     { h: 49, bevel: 13, wood: 'dark',  top: 'L150,1 Q214,6 240,37',            edge: 'C206,48 150,50 95,50 L0,49' },
-  santoku:   { h: 46, bevel: 12, wood: 'dark',  top: 'L112,1 C148,3 169,18 175,38',     edge: 'C150,46 112,47 80,47 L0,46' },
-  nakiri:    { h: 50, bevel: 13, wood: 'dark',  top: 'L162,1 Q170,1 170,8 L170,42 Q169,49 160,50', edge: 'L0,50' },
-  petty:     { h: 28, bevel: 8,  wood: 'dark',  top: 'L80,1 Q120,5 135,20',             edge: 'C112,27 75,29 50,29 L0,28' },
-  sujihiki:  { h: 38, bevel: 10, wood: 'dark',  top: 'L195,1 Q248,6 270,28',            edge: 'C236,37 170,39 120,39 L0,38' },
-  yanagiba:  { h: 33, bevel: 17, wood: 'light', top: 'L205,1 Q264,6 285,31',            edge: 'C250,34 180,34 120,34 L0,33' },
-  deba:      { h: 54, bevel: 25, wood: 'light', top: 'L105,1 Q156,8 180,44',            edge: 'C150,54 100,55 70,55 L0,54' },
-  honesuki:  { h: 40, bevel: 11, wood: 'dark',  top: 'L10,1 L150,34',                   edge: 'C120,40 90,41 60,41 L0,40' },
-  kiritsuke: { h: 46, bevel: 20, wood: 'light', top: 'L212,1 L250,38',                  edge: 'C216,45 150,47 100,47 L0,46' },
-  bunka:     { h: 47, bevel: 13, wood: 'dark',  top: 'L138,1 L175,37',                  edge: 'C150,46 110,48 75,48 L0,47' }
+  gyuto:     { h: 50, bevel: 14, wood: 'dark',  top: 'L165,1 C200,2 226,7 240,17',   edge: 'C216,30 170,42 105,47 L0,50' },
+  santoku:   { h: 46, bevel: 13, wood: 'dark',  top: 'L70,1.5 C122,3 158,12 170,29',   edge: 'C150,37 112,43 70,45 L0,46' },
+  nakiri:    { h: 51, bevel: 15, wood: 'dark',  top: 'L166,0 Q168,0 168,2 L165,44 Q165,46 163,46.2', edge: 'C140,50 95,51 60,51 L0,51' },
+  petty:     { h: 28, bevel: 8,  wood: 'dark',  top: 'L62,1 C95,3 119,8 135,15',     edge: 'C112,21 80,25 45,26.5 L0,28' },
+  sujihiki:  { h: 38, bevel: 11, wood: 'dark',  top: 'L195,1 C230,2 254,6 270,14',   edge: 'C246,22 195,29 130,33 L0,38' },
+  yanagiba:  { h: 34, bevel: 15, wood: 'light', top: 'L165,1 C220,2 262,7 285,16',   edge: 'C258,21 200,27 125,31 L0,34' },
+  deba:      { h: 54, bevel: 24, wood: 'light', top: 'L105,0 C140,1 166,7 180,15',   edge: 'C164,27 142,37 108,44 C72,51 35,53 0,54' },
+  honesuki:  { h: 39, bevel: 11, wood: 'dark',  top: 'L122,1 L150,8',                edge: 'Q80,25 0,39' },
+  kiritsuke: { h: 49, bevel: 21, wood: 'light', top: 'L196,1 L250,29',               edge: 'C214,39 160,45 95,47.5 L0,49' },
+  bunka:     { h: 50, bevel: 14, wood: 'dark',  top: 'L136,1 L170,30',               edge: 'C142,40 110,46 62,48.5 L0,50' }
 };
 
 /* Draw every knife once as a <symbol>; the page then refers to them. */
 (function () {
   const symbols = Object.entries(KNIFE_ART).map(([id, k]) => {
-    const blade = `M-14,3 L0,0 ${k.top} ${k.edge} L0,24 Q0,19 -14,19Z`;
+    const blade = `M-17,0.5 L0,0 ${k.top} ${k.edge} L0,20 Q0,14 -7,14 L-17,14Z`;
     return `
-      <symbol id="knife-${id}" viewBox="-146 -4 436 62" overflow="visible">
+      <symbol id="knife-${id}" viewBox="-162 -8 452 66" overflow="visible">
         <clipPath id="clip-${id}"><path d="${blade}" /></clipPath>
-        <rect class="ka-${k.wood}" x="-142" y="-1.5" width="104" height="25" rx="3" />
-        <path class="ka-facet" d="M-140,5.5 H-38 M-140,16.5 H-38" />
-        <path class="ka-ferrule" d="M-40,-1.5 h28 v25 h-28Z" />
-        <path class="ka-shine" d="M-38,5.5 h25 M-38,16.5 h25" />
+        <rect class="ka-${k.wood}" x="-158" y="-5" width="112" height="24" rx="3" />
+        <path class="ka-facet" d="M-156,1.5 H-46 M-156,12.5 H-46" />
+        <path class="ka-ferrule" d="M-47,-5 h32 v24 h-32Z" />
+        <path class="ka-shine" d="M-46,1.5 h30 M-46,12.5 h30" />
         <path class="ka-bevel" d="${blade}" />
         <g clip-path="url(#clip-${id})">
           <path class="ka-face" d="${blade}" transform="translate(0,${-k.bevel})" />
-          <path class="ka-face" d="M-20,-5 H${id === 'nakiri' ? 300 : 60} V${k.h - k.bevel} H-20Z" />
+          <path class="ka-face" d="M-20,-5 H12 V${k.h - k.bevel} H-20Z" />
         </g>
         <path class="ka-line" d="${blade}" />
       </symbol>`;
@@ -46,7 +47,7 @@ const KNIFE_ART = {
 /* A knife drawing. All use the same view box, so sizes compare correctly. */
 function knifeArt(id, cls = '') {
   if (!KNIFE_ART[id]) return '';
-  return `<svg class="knife-art ${cls}" viewBox="-146 -4 436 62" aria-hidden="true"><use href="#knife-${id}" x="-146" y="-4" width="436" height="62" /></svg>`;
+  return `<svg class="knife-art ${cls}" viewBox="-162 -8 452 66" aria-hidden="true"><use href="#knife-${id}" x="-162" y="-8" width="452" height="66" /></svg>`;
 }
 
 /* The ten knives standing on a magnetic wooden rack. `found(id)` decides which
@@ -60,12 +61,12 @@ function knifeRack(ids, found, { interactive = false, nameOf = id => id } = {}) 
     const attrs = interactive
       ? ` role="button" tabindex="0" data-id="${id}" aria-label="${on ? nameOf(id) : 'Undiscovered knife'}"` : '';
     return `<g class="rack-knife${on ? '' : ' unknown'}"${attrs} transform="translate(${at},300) rotate(-90)">
-      <rect class="rack-hit" x="-146" y="-6" width="440" height="${Math.max(KNIFE_ART[id].h, 30) + 12}" />
-      <use href="#knife-${id}" x="-146" y="-4" width="436" height="62" />
+      <rect class="rack-hit" x="-162" y="-10" width="456" height="${Math.max(KNIFE_ART[id].h, 30) + 12}" />
+      <use href="#knife-${id}" x="-162" y="-8" width="452" height="66" />
     </g>`;
   }).join('');
   const w = x + 5;
-  return `<svg class="rack" viewBox="0 0 ${w} 452" ${interactive ? 'role="group" aria-label="Your knife rack"' : 'aria-hidden="true"'}>
+  return `<svg class="rack" viewBox="0 0 ${w} 466" ${interactive ? 'role="group" aria-label="Your knife rack"' : 'aria-hidden="true"'}>
     <rect class="rack-shade" x="0" y="214" width="${w}" height="42" rx="5" />
     <rect class="rack-bar" x="0" y="210" width="${w}" height="42" rx="5" />
     <path class="rack-grain" d="M8,220 H${w - 40} M30,230 H${w - 8} M8,241 H${w - 90}" />

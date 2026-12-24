@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.8.1",
+      "date": "2026-12-24",
+      "title": "Logo fix",
+      "changes": [
+        "The new logo now also shows in \"Get the app\" and when you install",
+        "Replaced pictures update right away on phones"
+      ]
+    },
+    {
       "version": "1.8",
       "date": "2026-12-24",
       "title": "A logo of its own",

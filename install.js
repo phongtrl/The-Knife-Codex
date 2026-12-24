@@ -58,7 +58,7 @@
       try {
         await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
         const reg = await navigator.serviceWorker.ready;
-        const extra = ['knives.json', 'manifest.webmanifest', 'assets/icon-192.png',
+        const extra = ['knives.json', 'manifest.webmanifest', 'assets/shelf-icon-192.png',
           'assets/anatomy-knife.webp', 'assets/anatomy-blade.webp', 'assets/anatomy-section.webp'];
         const urls = [location.href.split(/[?#]/)[0], ...extra.map(u => new URL(u, location.href).href),
           ...performance.getEntriesByType('resource').map(r => r.name)];

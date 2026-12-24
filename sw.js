@@ -24,7 +24,11 @@ async function store(req, res) {
 }
 
 async function fromNetwork(e) {
-  const res = await fetch(e.request);
+  // Files without a ?v= build number can change under the same name, so ask the
+  // server instead of trusting the browser's own stored copy.
+  const url = new URL(e.request.url);
+  const recheck = url.origin === location.origin && e.request.mode !== 'navigate' && !url.searchParams.has('v');
+  const res = await fetch(e.request, recheck ? { cache: 'no-cache' } : undefined);
   e.waitUntil(store(e.request, res.clone()));
   return res;
 }

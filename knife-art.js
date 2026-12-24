@@ -24,7 +24,7 @@ const KNIFE_ART = {
 /* Draw every knife once as a <symbol>; the page then refers to them. */
 (function () {
   const symbols = Object.entries(KNIFE_ART).map(([id, k]) => {
-    const blade = `M-17,0.5 L0,0 ${k.top} ${k.edge} L0,20 Q0,14 -7,14 L-17,14Z`;
+    const blade = `M-15,0.5 L0,0 ${k.top} ${k.edge} L0,20 Q0,14 -7,14 L-15,14Z`;
     return `
       <symbol id="knife-${id}" viewBox="-162 -8 452 66" overflow="visible">
         <clipPath id="clip-${id}"><path d="${blade}" /></clipPath>

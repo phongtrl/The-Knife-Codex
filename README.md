@@ -22,6 +22,7 @@ Plain HTML, CSS, and vanilla JavaScript — no build step and no dependencies.
 - `updates.js` — refresh button and version history
 - `install.js`, `sw.js`, `manifest.webmanifest` — install as an app and offline use
 - `version.json` — the version history shown in the app
+- `supabase-schema.sql`, `supabase-leaderboard.sql` — database setup, run in Supabase
 - `knives.json` — knife data, loaded via `fetch()` when served over http/https
 - `knives-data.js` — the same data embedded as a fallback so the page also works
   straight from `file://`

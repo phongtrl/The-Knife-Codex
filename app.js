@@ -879,7 +879,7 @@ function renderLeaderboard() {
         <span class="lb-pos">${medal}</span>
         <span class="lb-em">${rank.emoji}</span>
         <span class="lb-name">${escapeHtml(r.display_name || 'Anonymous chef')}</span>
-        <span class="lb-knives">${r.knives_found || 0} 🔪</span>
+        <span class="lb-knives">${Math.min(r.knives_found || 0, totalKnives())} 🔪</span>
         <span class="lb-xp">${r.xp || 0} XP</span>
       </button>`;
   }).join('');
@@ -949,7 +949,7 @@ async function runChefSearch(query) {
         <span class="lb-pos">${rank.emoji}</span>
         <span class="lb-em"></span>
         <span class="lb-name">${escapeHtml(r.display_name || 'Anonymous chef')}</span>
-        <span class="lb-knives">${r.knives_found || 0} 🔪</span>
+        <span class="lb-knives">${Math.min(r.knives_found || 0, totalKnives())} 🔪</span>
         <span class="lb-xp">${r.xp || 0} XP</span>
       </button>`;
   }).join('');
@@ -961,8 +961,8 @@ function openChefProfile(profile) {
   const xp = profile.xp || 0;
   const rank = rankFor(xp);
   const next = nextRank(xp);
-  const found = profile.knives_found || 0;
   const total = totalKnives();
+  const found = Math.min(profile.knives_found || 0, total);
   const owned = profile.knives_owned || 0;
   const name = profile.display_name || 'Anonymous chef';
   const me = state.user && profile.id === state.user.id;

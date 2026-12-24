@@ -2,6 +2,7 @@
 -- The Knife Codex — Supabase schema
 -- Run this ONCE in your Supabase project: SQL Editor → New query → paste → Run.
 -- Safe to re-run (uses IF NOT EXISTS / OR REPLACE where possible).
+-- Then run supabase-leaderboard.sql, which limits leaderboard scores.
 -- ============================================================
 
 -- 1) PROFILES ------------------------------------------------

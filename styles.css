@@ -2287,3 +2287,6 @@ body.gated .intro-gate { background: var(--paper); }
   .vs-head:last-child { align-items: flex-end; }
   .profile-stats { grid-template-columns: 1fr 1fr; column-gap: 1.4rem; }
 }
+
+/* ---------- Logo ---------- */
+.brand img, .intro-mark img { display: block; width: 100%; height: 100%; }

@@ -23,7 +23,6 @@
 
   <!-- ===== Intro / Sign-in gate (shown until the visitor signs in) ===== -->
   <section class="intro-gate" id="intro-gate" aria-label="Welcome to The Knife Codex">
-    <span class="intro-wm" aria-hidden="true">刃</span>
     <div class="intro-inner">
 
       <div class="intro-hero">
@@ -38,8 +37,8 @@
             <span class="intro-wordmark-sub">包丁図鑑</span>
           </div>
         </div>
-        <span class="eyebrow">A gamified knife codex</span>
-        <h1 class="intro-title">Meet the knives of the<br /><span class="accent">Japanese kitchen</span>.</h1>
+        <h1 class="intro-title">Meet the knives of the<br />Japanese kitchen.</h1>
+        <div class="intro-preview" id="intro-preview"></div>
         <p class="intro-lede">
           Discover dozens of blades, learn what each one is made for,
           master your steel, and climb the leaderboard.
@@ -48,24 +47,19 @@
 
         <ul class="intro-features">
           <li class="intro-feature">
-            <span class="intro-feat-ic" aria-hidden="true">📖</span>
             <div><b>The Codex</b><span>Dozens of knives, each with a purpose to uncover.</span></div>
           </li>
           <li class="intro-feature">
-            <span class="intro-feat-ic" aria-hidden="true">🥢</span>
             <div><b>The Dojo</b><span>Test your instincts with quizzes and daily runs.</span></div>
           </li>
           <li class="intro-feature">
-            <span class="intro-feat-ic" aria-hidden="true">🔥</span>
             <div><b>The Steel Codex</b><span>Compare edge, toughness, and corrosion resistance.</span></div>
           </li>
           <li class="intro-feature">
-            <span class="intro-feat-ic" aria-hidden="true">🏆</span>
             <div><b>Leaderboard</b><span>Earn XP, rank up, and outshine other chefs.</span></div>
           </li>
         </ul>
 
-        <div class="intro-preview" id="intro-preview" aria-label="A glimpse of the collection"></div>
       </div>
 
       <aside class="intro-auth">
@@ -125,11 +119,11 @@
   <!-- ===== Primary navigation ===== -->
   <nav class="mainnav" aria-label="Primary">
     <div class="mainnav-inner wrap">
-      <button class="navlink is-active" data-nav="home" aria-current="page"><span class="nav-ic" aria-hidden="true">🏠</span><span class="nav-tx">Home</span></button>
-      <button class="navlink" data-nav="codex"><span class="nav-ic" aria-hidden="true">📖</span><span class="nav-tx">Codex</span></button>
-      <button class="navlink" data-nav="dojo"><span class="nav-ic" aria-hidden="true">🥢</span><span class="nav-tx">Dojo</span></button>
-      <button class="navlink" data-nav="learn"><span class="nav-ic" aria-hidden="true">🎓</span><span class="nav-tx">Learn</span></button>
-      <button class="navlink" data-nav="profile"><span class="nav-ic" aria-hidden="true">👤</span><span class="nav-tx">Profile</span></button>
+      <button class="navlink is-active" data-nav="home" aria-current="page"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></span><span class="nav-tx">Home</span></button>
+      <button class="navlink" data-nav="codex"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2zM12 6v14"/></svg></span><span class="nav-tx">Codex</span></button>
+      <button class="navlink" data-nav="dojo"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c6 1.6 12 1.6 18 0M5 10h14M7 5.8V20M17 5.8V20M12 6.2V10"/></svg></span><span class="nav-tx">Dojo</span></button>
+      <button class="navlink" data-nav="learn"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5zM6 11.5V16c3.5 2.600 8.5 2.600 12 0v-4.5M22 9v5"/></svg></span><span class="nav-tx">Learn</span></button>
+      <button class="navlink" data-nav="profile"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span><span class="nav-tx">Profile</span></button>
     </div>
   </nav>
 
@@ -140,16 +134,17 @@
 
   <!-- ===== Hero ===== -->
   <section class="hero wrap">
-    <p class="byline">An app by <a href="https://www.tiktok.com/@knifesharpening" target="_blank" rel="noopener">NAIFU ナイフ</a>, for japanese knife- and sharpening enthusiasts.</p>
-    <span class="eyebrow">A gamified knife codex</span>
-    <h2>Meet the knives of the<br /><span class="accent">Japanese kitchen</span>.</h2>
-    <p>
-      Dozens of knives, each with a purpose. Explore the codex, learn what every
-      knife is made for, then test your instincts in the Dojo. Discover them all.
-    </p>
-    <div class="cta-row">
-      <button class="btn" id="cta-explore">Open the Codex</button>
-      <button class="btn ghost" id="cta-dojo">Enter the Dojo</button>
+    <div class="hero-text">
+      <h2>Meet the knives of the Japanese kitchen.</h2>
+      <p>Explore the codex, learn what every knife is made for, then test your instincts in the Dojo.</p>
+      <div class="cta-row">
+        <button class="btn" id="cta-explore">Open the Codex</button>
+        <button class="btn ghost" id="cta-dojo">Enter the Dojo</button>
+      </div>
+    </div>
+    <div class="hero-rack">
+      <div id="home-rack"><!-- injected by JS --></div>
+      <p id="home-rack-note"></p>
     </div>
   </section>
 
@@ -161,6 +156,7 @@
       <div><b>Get the app</b><span>Full screen, on your home screen, and works offline.</span></div>
       <button type="button" class="btn small install-btn">Install</button>
     </div>
+    <p class="byline">An app by <a href="https://www.tiktok.com/@knifesharpening" target="_blank" rel="noopener">NAIFU ナイフ</a>, for Japanese knife and sharpening enthusiasts.</p>
   </div>
 
   </section><!-- /view-home -->
@@ -172,14 +168,13 @@
   <section class="section wrap" id="codex">
     <div class="section-head">
       <div>
-        <div class="kicker">Chapter 01</div>
         <h3>The Knife Codex</h3>
       </div>
       <p>Tap any card to inspect a knife. View it once to add it to your collection.</p>
     </div>
 
     <div class="codex-search">
-      <span class="search-ic" aria-hidden="true">🔍</span>
+      <span class="search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
       <input type="search" id="codex-search" class="search-input" placeholder="Search by name, kanji, or use…" aria-label="Search the Codex" autocomplete="off" />
       <button class="search-clear" id="codex-search-clear" aria-label="Clear search" hidden>✕</button>
     </div>
@@ -191,13 +186,12 @@
   <section class="section wrap" id="library-section">
     <div class="section-head">
       <div>
-        <div class="kicker">The Archive</div>
         <h3>The Greater Codex</h3>
       </div>
       <p>Beyond the ten essentials lies a whole world of specialists. Tap any blade to discover it and add it to your collection.</p>
     </div>
     <div class="codex-search">
-      <span class="search-ic" aria-hidden="true">🔍</span>
+      <span class="search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
       <input type="search" id="library-search" class="search-input" placeholder="Search the archive by name or use…" aria-label="Search the Greater Codex" autocomplete="off" />
       <button class="search-clear" id="library-search-clear" aria-label="Clear search" hidden>✕</button>
     </div>
@@ -208,13 +202,12 @@
   <section class="section wrap" id="steel-section">
     <div class="section-head">
       <div>
-        <div class="kicker">The Forge</div>
         <h3>The Steel Codex</h3>
       </div>
       <p>The metal makes the knife. Tap any steel to see its edge retention, toughness, sharpening ease, and corrosion resistance.</p>
     </div>
     <div class="codex-search">
-      <span class="search-ic" aria-hidden="true">🔍</span>
+      <span class="search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
       <input type="search" id="steel-search" class="search-input" placeholder="Search steels by name or type…" aria-label="Search the Steel Codex" autocomplete="off" />
       <button class="search-clear" id="steel-search-clear" aria-label="Clear search" hidden>✕</button>
     </div>
@@ -225,7 +218,6 @@
   <section class="section wrap" id="compare">
     <div class="section-head">
       <div>
-        <div class="kicker">Chapter 02</div>
         <h3>Knives, Side-By-Side</h3>
       </div>
       <p>A quick reference to compare length, edge, best use, and difficulty at a glance.</p>
@@ -247,7 +239,6 @@
 
     <div class="section-head sub">
       <div>
-        <div class="kicker">Whetstones</div>
         <h3>Grit, Side-By-Side</h3>
       </div>
       <p>Tap any stone to learn its job, ideal use, and what it isn't for.</p>
@@ -278,7 +269,6 @@
   <section class="section wrap" id="daily-section">
     <div class="section-head">
       <div>
-        <div class="kicker">Daily Ritual</div>
         <h3>Daily Dojo</h3>
       </div>
       <p>Five fresh questions every day. Keep your streak alive and earn a completion bonus.</p>
@@ -289,7 +279,6 @@
   <!-- ===== Dojo / Quiz ===== -->
   <section class="section wrap" id="dojo">
     <div class="dojo">
-      <div class="kicker">Chapter 03</div>
       <h3>The Dojo</h3>
       <p class="dojo-sub">Match knives to tasks, choose the right steel, master sharpening and knife care. Earn XP and climb the ranks.</p>
 
@@ -308,7 +297,6 @@
     <section class="section wrap" id="wizard-section">
       <div class="section-head">
         <div>
-          <div class="kicker">Guided</div>
           <h3>Find My Knife</h3>
         </div>
         <p>Answer four quick questions and we'll recommend the knife that best fits how you cook.</p>
@@ -320,7 +308,6 @@
     <section class="section wrap" id="fixit-section">
       <div class="section-head">
         <div>
-          <div class="kicker">Maintenance</div>
           <h3>Fix My Knife</h3>
         </div>
         <p>Tell us what's wrong and we'll suggest a sharpening or repair process — with warnings where a pro is safer.</p>
@@ -332,7 +319,6 @@
     <section class="section wrap" id="anatomy-section">
       <div class="section-head">
         <div>
-          <div class="kicker">The Blade</div>
           <h3>Knife Anatomy</h3>
         </div>
         <p>Tap a part on the drawing, or step through all 18.</p>
@@ -344,7 +330,6 @@
     <section class="section wrap" id="vs-section">
       <div class="section-head">
         <div>
-          <div class="kicker">Head to Head</div>
           <h3>Knife vs Knife</h3>
         </div>
         <p>Pick any two knives to compare their strengths side by side.</p>
@@ -360,7 +345,6 @@
     <section class="section wrap">
       <div class="section-head">
         <div>
-          <div class="kicker">Your Dojo</div>
           <h3>Profile</h3>
         </div>
         <p>Your rank, collection, and Dojo record — saved on this device and synced when signed in.</p>
@@ -371,13 +355,12 @@
     <section class="section wrap" id="leaderboard-section">
       <div class="section-head sub">
         <div>
-          <div class="kicker">The Rankings</div>
           <h3>Leaderboard</h3>
         </div>
         <p>Top chefs by XP across every kitchen.</p>
       </div>
       <div class="chef-search">
-        <span class="chef-search-ic" aria-hidden="true">🔍</span>
+        <span class="chef-search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
         <input type="search" id="chef-search" class="chef-search-input"
                placeholder="Search chefs by name…" aria-label="Search chefs" autocomplete="off" />
       </div>
@@ -388,7 +371,6 @@
     <section class="section wrap" id="achievements-section">
       <div class="section-head sub">
         <div>
-          <div class="kicker">Milestones</div>
           <h3>Achievements</h3>
         </div>
       </div>
@@ -398,7 +380,6 @@
     <section class="section wrap" id="roll-section">
       <div class="section-head sub">
         <div>
-          <div class="kicker">My Kitchen</div>
           <h3>My Knife Roll</h3>
         </div>
         <p>Knives you own. Add one below, or open any Codex knife to mark it as owned.</p>
@@ -410,7 +391,6 @@
     <section class="section wrap" id="ranks-section">
       <div class="section-head sub">
         <div>
-          <div class="kicker">The Path</div>
           <h3>Ranks</h3>
         </div>
       </div>
@@ -538,7 +518,7 @@
       <h3 class="rollpick-title" id="rollpick-title">Add a knife to your roll</h3>
       <p class="rollpick-sub">Pick a knife to add — you can record its steel, length and notes next.</p>
       <div class="rollpick-search">
-        <span class="rollpick-search-ic" aria-hidden="true">🔍</span>
+        <span class="rollpick-search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
         <input type="text" id="rollpick-search" class="rollpick-search-input" placeholder="Search knives…" autocomplete="off" aria-label="Search knives" />
       </div>
       <div class="rollpick-list" id="rollpick-list"></div>
@@ -587,6 +567,7 @@
   <div class="ach-zone" id="ach-zone"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="knife-art.js"></script>
   <script src="knives-data.js"></script>
   <script src="codex-data.js"></script>
   <script src="supabase.js"></script>

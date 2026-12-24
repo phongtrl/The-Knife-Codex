@@ -372,7 +372,7 @@ function keywordEmoji(text) {
 /* Resolve a quiz option (knife id OR plain label) to a display label + emoji. */
 function optionMeta(opt) {
   const k = state.byId[opt];
-  if (k) return { label: k.name, emoji: k.emoji };
+  if (k) return { label: k.name, emoji: k.emoji, art: knifeArt(opt) };
   // Grit options collapse to their tier name; emoji is still keyed off the
   // original text (which carries the #range) so the icon stays accurate.
   return { label: GRIT_LABEL[opt] || opt, emoji: keywordEmoji(opt) };
@@ -795,27 +795,22 @@ async function onDeleteAccount() {
   toast('Your account has been deleted.');
 }
 
-/* Render the small teaser strip of knives on the intro gate. */
+/* The knife rack on the welcome page (all ten) and on Home (yours). */
+const RACK_ORDER = ['petty', 'santoku', 'gyuto', 'sujihiki', 'yanagiba', 'kiritsuke', 'bunka', 'nakiri', 'deba', 'honesuki'];
 function renderIntroPreview() {
   const box = $('#intro-preview');
+  if (box) box.innerHTML = knifeRack(RACK_ORDER, () => true);
+}
+function renderHomeRack() {
+  const box = $('#home-rack');
   if (!box) return;
-  const picks = ['gyuto', 'santoku', 'nakiri', 'yanagiba', 'deba', 'petty'];
-  const knives = picks
-    .map(id => state.byId[id])
-    .filter(Boolean)
-    .concat(state.knives)                 // fallback fill if an id is missing
-    .filter((k, i, a) => a.indexOf(k) === i)
-    .slice(0, 6);
-  box.innerHTML = knives.map((k, i) => {
-    const locked = i >= 2;                // first two shown, rest teased/blurred
-    return `
-      <div class="intro-tease${locked ? ' locked' : ''}">
-        <span class="intro-tease-em">${k.emoji || '🔪'}</span>
-        <span class="intro-tease-name">${escapeHtml(k.name)}</span>
-        <span class="intro-tease-kanji">${escapeHtml(k.kanji || '')}</span>
-        ${locked ? '<span class="intro-tease-lock" aria-hidden="true">🔒</span>' : ''}
-      </div>`;
-  }).join('');
+  box.innerHTML = knifeRack(RACK_ORDER, id => state.collected.has(id),
+    { interactive: true, nameOf: id => state.byId[id].name });
+  $$('.rack-knife', box).forEach(g => g.addEventListener('click', () => openModal(g.dataset.id)));
+  const n = state.collected.size;
+  $('#home-rack-note').textContent = n >= state.knives.length
+    ? 'Your rack is complete. Tap a knife to read about it.'
+    : `${n} of ${state.knives.length} essential knives on your rack. Tap a shadow to discover it.`;
 }
 
 /* ---------- Top-bar account menu (top-right) ---------- */
@@ -1143,35 +1138,28 @@ function renderGrid() {
     if (locked) {
       return `
       <article class="knife-card locked" data-id="${k.id}" role="button" tabindex="0" style="animation-delay:${i * 55}ms" title="Undiscovered — tap to reveal">
-        <span class="rarity-bar" style="background:${color}"></span>
-        <div class="top">
-          <span class="emoji">${k.emoji}</span>
-          <span class="rarity-tag" style="background:${color}">${RARITY_LABEL[k.rarity]}</span>
+        <div class="card-art">${knifeArt(k.id, 'unknown')}</div>
+        <div class="card-head">
+          <h4 class="locked-name">Undiscovered <span class="kanji">秘</span></h4>
+          <span class="rarity-tag" style="--rarity:${color}">${RARITY_LABEL[k.rarity]}</span>
         </div>
-        <h4 class="locked-name">Undiscovered <span class="kanji">秘</span></h4>
-        <div class="role">A specialist blade awaits</div>
-        <p class="desc">Tap to inspect this blade and add it to your codex.</p>
-        <div class="meta">
-          <span class="lock-hint">🔒 Locked</span>
-          <span>? ? ?</span>
-        </div>
+        <p class="desc">Tap to reveal this knife and add it to your codex.</p>
       </article>`;
     }
 
     return `
       <article class="knife-card ${collected ? 'collected' : ''}" data-id="${k.id}" role="button" tabindex="0" style="animation-delay:${i * 55}ms">
-        <span class="rarity-bar" style="background:${color}"></span>
-        <div class="top">
-          <span class="emoji">${k.emoji}</span>
-          <span class="rarity-tag" style="background:${color}">${RARITY_LABEL[k.rarity]}</span>
+        <div class="card-art">${knifeArt(k.id)}</div>
+        <div class="card-head">
+          <h4>${k.name} <span class="kanji">${k.kanji}</span></h4>
+          <span class="rarity-tag" style="--rarity:${color}">${RARITY_LABEL[k.rarity]}</span>
         </div>
-        <h4>${k.name} <span class="kanji">${k.kanji}</span></h4>
         <div class="role">${k.role}</div>
         <p class="desc">${k.purpose}</p>
         <div class="meta">
-          <span>${diffDots(k.difficulty)}</span>
-          <span class="collected-flag">✓ Collected</span>
           <span>${k.bladeLength}</span>
+          <span class="card-diff">Difficulty ${diffDots(k.difficulty)}</span>
+          <span class="collected-flag">✓ Collected</span>
         </div>
       </article>`;
   }).join('');
@@ -1185,7 +1173,7 @@ function renderGrid() {
 function renderCompare() {
   $('#compare-body').innerHTML = state.knives.map(k => `
     <tr data-id="${k.id}" tabindex="0">
-      <td class="name-cell"><span class="em">${k.emoji}</span>${k.name}</td>
+      <td class="name-cell"><span class="name-art">${knifeArt(k.id)}</span>${k.name}</td>
       <td>${k.bestFor[0]}</td>
       <td>${k.bladeLength}</td>
       <td><span class="pill">${k.edge}</span></td>
@@ -1237,7 +1225,7 @@ function similarChip(id) {
       <span class="em">🔒</span><span>? ? ?</span></button>`;
   }
   return `<button class="similar-chip" data-jump="${id}">
-    <span class="em">${k.emoji}</span><span>${k.name}</span></button>`;
+    ${knifeArt(k.id)}<span>${k.name}</span></button>`;
 }
 
 function openModal(id) {
@@ -1251,7 +1239,7 @@ function openModal(id) {
   $('#m-best-title').textContent = 'Best Uses';
   $('#m-specs-title').textContent = 'Specs';
 
-  $('#m-emoji').textContent = k.emoji;
+  $('#m-emoji').innerHTML = knifeArt(k.id);
   $('#m-name').innerHTML = `${k.name} <span class="kanji">${k.kanji}</span>`;
   $('#m-role').textContent = k.role;
   $('#m-trans').textContent = `“${k.translation}” · ${RARITY_LABEL[k.rarity]}`;
@@ -1529,7 +1517,7 @@ function renderQuestion() {
     const meta = optionMeta(opt);
     const isCorrect = acceptedAnswers(q).includes(opt);
     return `<button class="answer-btn" data-idx="${i}" data-correct="${isCorrect}">
-      <span class="em">${meta.emoji}</span><span>${meta.label}</span>
+      ${meta.art || `<span class="em">${meta.emoji}</span>`}<span>${meta.label}</span>
     </button>`;
   }).join('');
 
@@ -1951,9 +1939,9 @@ function renderLibrary() {
     return `
       <details class="lib-group" data-lib="${g.title}"${open ? ' open' : ''}>
         <summary>
-          <span class="lib-g-em">${g.emoji}</span>
+          <span class="lib-g-em" lang="ja" aria-hidden="true">${g.kanji[0]}</span>
           <span class="lib-g-text">
-            <span class="lib-g-title">${g.title} <span class="lib-g-kanji">${g.kanji}</span></span>
+            <span class="lib-g-title">${g.title}</span>
             <span class="lib-g-blurb">${g.blurb}</span>
           </span>
           <span class="lib-g-count">${items.length}</span>
@@ -2422,7 +2410,7 @@ function renderRoll() {
       const title = arr.length > 1 ? `${k.name} <span class="roll-num">#${i + 1}</span>` : k.name;
       cards.push(`
         <article class="roll-card" data-id="${id}">
-          <div class="roll-top"><span class="roll-em">${k.emoji}</span><h4>${title}</h4></div>
+          <div class="roll-top">${knifeArt(k.id)}<h4>${title}</h4></div>
           ${facts.length ? `<ul class="roll-facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>` : ''}
           ${r.notes ? `<p class="roll-notes">“${escapeHtml(r.notes)}”</p>` : ''}
           <button class="btn ghost small roll-edit" data-id="${id}">Edit details</button>
@@ -2510,7 +2498,7 @@ function renderRollPickList(query) {
     const owned = getRoll(k.id).length;
     return `
       <button type="button" class="rollpick-row" data-pick="${k.id}">
-        <span class="rollpick-em">${k.emoji}</span>
+        ${knifeArt(k.id)}
         <span class="rollpick-info">
           <span class="rollpick-name">${escapeHtml(k.name)}</span>
           <span class="rollpick-role">${escapeHtml(k.role || '')}</span>
@@ -2647,7 +2635,7 @@ function showWizardResult(ans) {
     return `
       <div class="wiz-pick ${primary ? 'primary' : ''}">
         <div class="wiz-pick-top">
-          <span class="em">${r.k.emoji}</span>
+          ${knifeArt(r.k.id)}
           <div class="wiz-pick-id">
             <div class="wiz-pick-name">${r.k.name} <span class="kanji">${r.k.kanji || ''}</span></div>
             <div class="wiz-pick-role">${r.k.role || ''}</div>
@@ -2935,8 +2923,8 @@ function renderVsBody() {
   const metrics = CD.compareMetrics || [];
   body.innerHTML = `
     <div class="vs-heads">
-      <div class="vs-head"><span class="em">${ka.emoji}</span>${ka.name}</div>
-      <div class="vs-head"><span class="em">${kb.emoji}</span>${kb.name}</div>
+      <div class="vs-head">${knifeArt(ka.id)}${ka.name}</div>
+      <div class="vs-head">${knifeArt(kb.id)}${kb.name}</div>
     </div>
     ${metrics.map(mt => {
       const va = ma[mt.key] || 0;
@@ -2976,6 +2964,7 @@ function continueRecommendation() {
 function renderDashboard() {
   const box = $('#dashboard');
   if (!box) return;
+  renderHomeRack();
 
   const rank = rankFor(state.xp);
   const nxt = nextRank(state.xp);
@@ -2998,7 +2987,12 @@ function renderDashboard() {
   const recent = state.recent || null;
   const rec = continueRecommendation();
 
+  const recentKnife = recent && state.knives.find(k => k.name === recent.name);
   box.innerHTML = `
+    <div class="dash-cta">
+      <div class="dash-cta-tx"><b>Continue learning</b><span>${rec.label}</span></div>
+      <button class="btn" id="dash-continue">${rec.cta}</button>
+    </div>
     <div class="dash-grid">
       <div class="dash-card dash-rank">
         <div class="dash-rank-top">
@@ -3009,25 +3003,20 @@ function renderDashboard() {
         <div class="dash-sub">${toNext}</div>
       </div>
       <div class="dash-card">
-        <div class="dash-metric">🔥 ${streak}</div>
         <div class="dash-mlabel">Daily streak</div>
+        <div class="dash-metric">${streak} <span class="dash-metric-sub">${streak === 1 ? 'day' : 'days'}</span></div>
         <div class="dash-sub">${dailyDone ? 'Done for today ✓' : 'Daily Dojo awaits'}</div>
       </div>
       <div class="dash-card">
-        <div class="dash-metric">${found}<span class="dash-metric-sub">/${total}</span></div>
-        <div class="dash-mlabel">Knives discovered</div>
-        <div class="dash-bar sm"><i style="width:${total ? (found / total) * 100 : 0}%"></i></div>
-        <div class="dash-sub">${steelFound}/${steelTotal} steels · ${owned} in your roll</div>
+        <div class="dash-mlabel">Discovered</div>
+        <div class="dash-metric">${found}<span class="dash-metric-sub"> of ${total}</span></div>
+        <div class="dash-sub">${steelFound} of ${steelTotal} steels, ${owned} owned</div>
       </div>
       <div class="dash-card dash-recent">
-        ${recent
-          ? `<div class="dash-mlabel">Recently discovered</div><div class="dash-recent-em">${recent.emoji}</div><div class="dash-recent-name">${recent.name}</div>`
-          : `<div class="dash-mlabel">Start discovering</div><div class="dash-recent-em">🔪</div><div class="dash-recent-name">Open the Codex</div>`}
+        <div class="dash-mlabel">${recent ? 'Latest find' : 'Start discovering'}</div>
+        <div class="dash-recent-name">${recent ? escapeHtml(recent.name) : 'Open the Codex'}</div>
+        ${recentKnife ? knifeArt(recentKnife.id) : (recent ? `<div class="dash-recent-em">${escapeHtml(recent.emoji)}</div>` : knifeArt('gyuto', 'unknown'))}
       </div>
-    </div>
-    <div class="dash-cta">
-      <div class="dash-cta-tx"><b>Continue learning</b><span>${rec.label}</span></div>
-      <button class="btn" id="dash-continue">${rec.cta}</button>
     </div>`;
 
   const cont = $('#dash-continue');
@@ -3186,9 +3175,9 @@ function wireDialogs() {
 function wireCardKeys() {
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (!e.target.matches('.knife-card, .steel-card, .compare tr[data-id]')) return;
+    if (!e.target.matches('.knife-card, .steel-card, .compare tr[data-id], .rack-knife')) return;
     e.preventDefault();
-    e.target.click();
+    e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 }
 

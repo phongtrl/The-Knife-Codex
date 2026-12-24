@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.6",
+      "date": "2026-12-24",
+      "title": "A new look",
+      "changes": [
+        "All ten essential knives are now drawn, to the same scale",
+        "Your own knife rack on Home fills up as you discover knives",
+        "The Dojo shows the real knives instead of emoji that gave answers away",
+        "Cleaner Home, welcome page and knife cards, with larger small text"
+      ]
+    },
+    {
       "version": "1.5",
       "date": "2026-12-24",
       "title": "Install as an app, and a new Knife Anatomy page",

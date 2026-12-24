@@ -3,6 +3,20 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.5",
+      "date": "2026-12-24",
+      "title": "Install as an app, and a new Knife Anatomy page",
+      "changes": [
+        "Install Knife Codex on your phone or computer",
+        "Open the app and keep learning without a connection",
+        "Labels are readable and easy to tap on a phone",
+        "The part you choose lights up on the knife",
+        "Three drawings: whole knife, blade layers and cross-section",
+        "Step through all 18 parts or pick one from the list",
+        "Corrected the text for the blade face (hira) and the kanji for the butt (ejiri)"
+      ]
+    },
+    {
       "version": "1.4",
       "date": "2026-12-24",
       "title": "Refresh button and safer saves",

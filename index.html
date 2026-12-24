@@ -9,6 +9,10 @@
   <meta name="app-build" content="dev" />
   <meta name="app-built-at" content="" />
   <meta name="app-version" content="" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#f4f1ea" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <meta name="apple-mobile-web-app-title" content="Knife Codex" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -69,6 +73,7 @@
           <h2 class="intro-auth-title">Sign in to see the full content</h2>
           <p class="intro-auth-sub">Create a free account or log in to unlock every knife, sync your progress, and join the leaderboard.</p>
           <div class="account" id="gate-account"><!-- auth form injected by JS --></div>
+          <button type="button" class="btn ghost small gate-install install-btn" data-install hidden>Install as an app</button>
         </div>
       </aside>
 
@@ -150,6 +155,13 @@
 
   <!-- ===== Returning-user dashboard ===== -->
   <section class="wrap dash-wrap" id="dashboard" aria-label="Your progress"></section>
+  <div class="wrap">
+    <div class="install-card" data-install hidden>
+      <img src="assets/icon-192.png" alt="" width="52" height="52" loading="lazy" />
+      <div><b>Get the app</b><span>Full screen, on your home screen, and works offline.</span></div>
+      <button type="button" class="btn small install-btn">Install</button>
+    </div>
+  </div>
 
   </section><!-- /view-home -->
 
@@ -323,7 +335,7 @@
           <div class="kicker">The Blade</div>
           <h3>Knife Anatomy</h3>
         </div>
-        <p>Tap a labelled part of the blade to learn what it does.</p>
+        <p>Tap a part on the drawing, or step through all 18.</p>
       </div>
       <div class="anatomy" id="anatomy"><!-- injected by JS --></div>
     </section>
@@ -415,6 +427,7 @@
     <p>Crafted with restraint · 一期一会 · Every cut, once in a lifetime.</p>
     <p>App developed by <a href="https://www.tiktok.com/@knifesharpening" target="_blank" rel="noopener">NAIFU ナイフ</a> · 2026 · Phong Vuoc Tran</p>
     <button type="button" class="foot-version" id="foot-version">Version history</button>
+    <button type="button" class="foot-version install-btn" data-install hidden>Install app</button>
   </footer>
 
   <!-- ===== Modal ===== -->
@@ -548,6 +561,15 @@
     </div>
   </div>
 
+  <!-- ===== Install instructions ===== -->
+  <div class="modal-back install-back" id="install-back">
+    <div class="update-card" role="dialog" aria-modal="true" aria-labelledby="install-title">
+      <button class="close" id="install-close" aria-label="Close">✕</button>
+      <h3 id="install-title">Install Knife Codex</h3>
+      <ol class="install-steps" id="install-steps"></ol>
+    </div>
+  </div>
+
   <!-- ===== Confirm dialog ===== -->
   <div class="modal-back confirm-back" id="confirm-back">
     <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
@@ -570,5 +592,6 @@
   <script src="supabase.js"></script>
   <script src="app.js"></script>
   <script src="updates.js"></script>
+  <script src="install.js"></script>
 </body>
 </html>

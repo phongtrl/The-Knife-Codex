@@ -610,6 +610,7 @@ function renderAccount() {
 
     $('#acct-save-name').addEventListener('click', onSaveDisplayName);
     $('#acct-logout').addEventListener('click', async () => {
+      rememberUser(null);
       authMsg('Saving and logging out…');
       await Promise.race([flushCloud(), new Promise(r => setTimeout(r, 3000))]);
       window.SB.signOut();
@@ -985,6 +986,27 @@ function closeChefProfile() {
 }
 
 /* ---------- Auth wiring ---------- */
+/* The last signed-in user, so the app can open offline with their saved
+   progress even when the session can't be renewed. Holds no credentials. */
+const LAST_USER = 'yjk-last-user';
+function rememberUser(user) {
+  try {
+    if (user) {
+      localStorage.setItem(LAST_USER, JSON.stringify({
+        id: user.id, email: user.email || '', user_metadata: { display_name: state.displayName }
+      }));
+    } else localStorage.removeItem(LAST_USER);
+  } catch (e) { /* storage may be unavailable */ }
+}
+/* Supabase keeps its token when a renewal fails for lack of a connection and
+   deletes it on a real sign-out, so a leftover token means "offline". */
+function hasStoredSession() {
+  try { return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch (e) { return false; }
+}
+function rememberedUser() {
+  try { return JSON.parse(localStorage.getItem(LAST_USER)); } catch (e) { return null; }
+}
+
 /* Subscribe to Supabase auth changes; the callback fires immediately with the
    current session on load, so this handles both initial sign-in and later
    login/logout events. */
@@ -997,11 +1019,16 @@ function initAuth() {
   // Retry a failed sync as soon as the connection is back.
   window.addEventListener('online', () => { if (state.user && state.sync !== 'synced') flushCloud(); });
   window.SB.onAuthChange(session => {
-    const u = session ? session.user : null;
+    let u = session ? session.user : null;
+    // No connection is not the same as signed out.
+    if (!u && (!navigator.onLine || hasStoredSession())) u = rememberedUser();
     if (u && (!state.user || state.user.id !== u.id)) onSignedIn(u);
     else if (!u && state.user) onSignedOut();
     // Token refreshes land here too: leave the forms alone so typing isn't lost.
-    else updateAuthUI();
+    else {
+      updateAuthUI();
+      if (u && state.sync === 'failed' && navigator.onLine) flushCloud();
+    }
   });
 }
 
@@ -1039,6 +1066,7 @@ async function onSignedIn(user) {
   } catch (e) { console.warn('[SB] pull failed', e); }
   if (!state.user || state.user.id !== user.id) return;
   saveProgress();          // persist merged result to this user's key
+  rememberUser(user);
   if (!await flushCloud()) toast('Could not sync. Progress is saved on this device for now.');
   if (!state.user || state.user.id !== user.id) return;
   refreshProgressViews();
@@ -1049,6 +1077,7 @@ async function onSignedIn(user) {
 }
 
 function onSignedOut() {
+  rememberUser(null);
   clearTimeout(cloudTimer);
   state.cloudReady = false;
   state.user = null;
@@ -2676,88 +2705,200 @@ function showFixit(id) {
 }
 
 /* ---------- Knife anatomy ---------- */
-/* Interactive hotspots laid over the reference image (assets/knife-anatomy.webp).
-   x/y = centre of the hotspot as a percentage of the image; w/h size the
-   invisible hit-area so it sits over the printed label. Some parts appear
-   twice in the diagram (main view + magnified view) and so list two spots. */
-const ANATOMY_HOTSPOTS = [
-  // x/y = label centre (%), w/h = clickable size (%), tx/ty = where the arrow points (%)
-  // --- main knife (top) ---
-  { id: 'ejiri',    x: 5.0,  y: 20.5, w: 9,  h: 9,  tx: 12.8, ty: 20.6 },
-  { id: 'e',        x: 21.0, y: 6.5,  w: 11, h: 10, tx: 22.4, ty: 13.8 },
-  { id: 'kakumaki', x: 40.5, y: 7.0,  w: 13, h: 10, tx: 40.2, ty: 18.6 },
-  { id: 'mei',      x: 54.0, y: 8.0,  w: 9,  h: 9,  tx: 54.9, ty: 17.2 },
-  { id: 'mune',     x: 69.5, y: 6.5,  w: 9,  h: 10, tx: 70.1, ty: 17.6 },
-  { id: 'shinogi',  x: 92.5, y: 19.5, w: 11, h: 8,  tx: 85.5, ty: 21.4 },
-  { id: 'kissaki',  x: 92.5, y: 39.0, w: 12, h: 10, tx: 90.5, ty: 28.4 },
-  { id: 'sori',     x: 69.0, y: 41.0, w: 13, h: 10, tx: 71.8, ty: 34.1 },
-  { id: 'hasaki',   x: 80.5, y: 47.0, w: 13, h: 10, tx: 79.6, ty: 31.9 },
-  { id: 'hamoto',   x: 52.0, y: 41.5, w: 11, h: 10, tx: 53.0, ty: 34.9 },
-  { id: 'ago',      x: 40.0, y: 37.5, w: 9,  h: 9,  tx: 46.2, ty: 26.7 },
-  { id: 'nakago',   x: 18.0, y: 34.0, w: 11, h: 10, tx: 25.9, ty: 24.5 },
-  // --- magnified blade profile (lower-left) ---
-  { id: 'nakago',   x: 27.5, y: 47.0, w: 7,  h: 8,  tx: 27.1, ty: 46.4 },
-  { id: 'machi',    x: 16.5, y: 55.5, w: 9,  h: 8,  tx: 27.2, ty: 55.7 },
-  { id: 'hagane',   x: 40.0, y: 62.0, w: 11, h: 8,  tx: 32.8, ty: 63.3 },
-  { id: 'cladline', x: 41.0, y: 69.0, w: 11, h: 8,  tx: 33.7, ty: 69.9 },
-  { id: 'jigane',   x: 40.0, y: 77.5, w: 10, h: 8,  tx: 27.9, ty: 78.1 },
-  { id: 'shinogi',  x: 41.0, y: 88.5, w: 11, h: 8,  tx: 29.9, ty: 88.5 },
-  { id: 'mune',     x: 16.0, y: 81.0, w: 9,  h: 9,  tx: 26.5, ty: 81.4 },
-  // --- tip cross-section (lower-right) ---
-  { id: 'hasaki',   x: 77.5, y: 47.0, w: 7,  h: 8,  tx: 72.2, ty: 52.1 },
-  { id: 'kireha',   x: 82.0, y: 61.5, w: 9,  h: 8,  tx: 73.6, ty: 61.2 },
-  { id: 'hira',     x: 81.5, y: 75.0, w: 9,  h: 8,  tx: 74.0, ty: 75.8 }
+/* Three drawings with live labels. All coordinates are pixels in the original
+   sketch (assets/knife-anatomy.png), so parts can be adjusted against it.
+   box    = [x, y, width, height] of the artwork.
+   pins   = labels: side of the drawing, and the x/y point the line runs to.
+   shapes = what lights up when a part is selected (line = stroke only). */
+const ANATOMY_GROUPS = [
+  { title: 'Handle', ids: ['ejiri', 'e', 'kakumaki', 'nakago', 'machi'] },
+  { title: 'Blade', ids: ['mei', 'mune', 'hira', 'shinogi', 'kireha', 'kissaki'] },
+  { title: 'Edge', ids: ['ago', 'hamoto', 'sori', 'hasaki'] },
+  { title: 'Steel', ids: ['jigane', 'cladline', 'hagane'] }
+];
+const ANATOMY_ORDER = ANATOMY_GROUPS.flatMap(g => g.ids);
+const ANATOMY_VIEWS = [
+  {
+    id: 'knife', tab: 'Whole knife', art: 'assets/anatomy-knife.webp', box: [180, 160, 1210, 210],
+    alt: 'Side view of a Japanese knife with a wooden handle',
+    pins: [
+      { id: 'ejiri', side: 'top', x: 207, y: 215 },
+      { id: 'e', side: 'top', x: 390, y: 200 },
+      { id: 'kakumaki', side: 'top', x: 612, y: 200 },
+      { id: 'mei', side: 'top', x: 805, y: 225 },
+      { id: 'mune', side: 'top', x: 1005, y: 200 },
+      { id: 'shinogi', side: 'top', x: 1205, y: 284 },
+      { id: 'nakago', side: 'bottom', x: 500, y: 225 },
+      { id: 'ago', side: 'bottom', x: 704, y: 275 },
+      { id: 'hamoto', side: 'bottom', x: 875, y: 354 },
+      { id: 'sori', side: 'bottom', x: 1045, y: 349 },
+      { id: 'hasaki', side: 'bottom', x: 1210, y: 330 },
+      { id: 'kissaki', side: 'bottom', x: 1366, y: 296 }
+    ],
+    shapes: [
+      { id: 'ejiri', d: 'M196,176 L218,175 L218,268 L203,269 L194,258 L193,215Z' },
+      { id: 'e', d: 'M218,175 L557,183 L557,265 L218,268Z' },
+      { id: 'nakago', d: 'M668,203 L668,246 L360,233 L350,225 L360,217Z', hidden: true },
+      { id: 'kakumaki', d: 'M558,183 L664,185 L668,264 L558,265Z' },
+      { id: 'mei', d: 'M753,213 h104 v84 h-104Z' },
+      { id: 'kissaki', d: 'M1302,248 L1374,294 L1296,313Z' },
+      { id: 'mune', d: 'M669,193 L1236,206', line: true },
+      { id: 'shinogi', d: 'M714,310 L850,309 Q1100,302 1332,266', line: true },
+      { id: 'ago', d: 'M669,257 C700,257 711,270 712,312', line: true },
+      { id: 'hasaki', d: 'M712,356 L925,354 Q1190,345 1374,294', line: true },
+      { id: 'hamoto', d: 'M712,356 L925,354', line: true },
+      { id: 'sori', d: 'M925,354 Q1130,347 1290,317', line: true }
+    ]
+  },
+  {
+    id: 'blade', tab: 'Blade layers', art: 'assets/anatomy-blade.webp', box: [380, 368, 156, 656], tall: true,
+    alt: 'The blade removed from its handle, showing the tang and the layers of steel',
+    pins: [
+      { id: 'nakago', side: 'left', x: 420, y: 470 },
+      { id: 'machi', side: 'left', x: 403, y: 584 },
+      { id: 'mune', side: 'left', x: 399, y: 720 },
+      { id: 'jigane', side: 'left', x: 440, y: 850 },
+      { id: 'hagane', side: 'right', x: 509, y: 650 },
+      { id: 'cladline', side: 'right', x: 501, y: 770 },
+      { id: 'shinogi', side: 'right', x: 459, y: 890 }
+    ],
+    shapes: [
+      { id: 'nakago', d: 'M414,384 Q423,376 431,384 L438,570 L409,570Z' },
+      { id: 'machi', d: 'M397,580 L409,570 L438,570 L447,580 L450,597 L398,597Z' },
+      { id: 'jigane', d: 'M398,597 L450,597 Q455,606 470,607 L502,607 L502,698 L499,838 L490,918 L475,1003 L400,924Z' },
+      { id: 'hagane', d: 'M502,607 L517,607 L517,738 L510,888 L485,1013 L475,1003 L490,918 L499,838 L502,698Z' },
+      { id: 'mune', d: 'M398,580 L396,700 L400,924', line: true },
+      { id: 'shinogi', d: 'M474,608 L473,738 Q468,870 444,968', line: true },
+      { id: 'cladline', d: 'M502,608 L502,698 L499,838 L490,918 L475,1003', line: true }
+    ]
+  },
+  {
+    id: 'section', tab: 'Cross-section', art: 'assets/anatomy-section.webp', box: [985, 510, 220, 490], tall: true,
+    alt: 'The knife seen end-on with the edge pointing up. A dashed outline exaggerates the thickness of the blade',
+    outline: 'M1061,848 V700 L1097,525 L1134,700 V848',
+    pins: [
+      { id: 'hasaki', side: 'right', x: 1099, y: 528 },
+      { id: 'kireha', side: 'right', x: 1118, y: 622 },
+      { id: 'shinogi', side: 'right', x: 1134, y: 700 },
+      { id: 'hira', side: 'right', x: 1134, y: 785 },
+      { id: 'e', side: 'right', x: 1165, y: 930 }
+    ],
+    shapes: [
+      { id: 'e', d: 'M1035,848 L1130,846 L1163,880 L1191,925 L1192,995 L995,995 L996,925Z' },
+      { id: 'kireha', d: 'M1061,700 L1097,525 L1134,700', line: true },
+      { id: 'hira', d: 'M1061,848 V700 M1134,848 V700', line: true },
+      { id: 'shinogi', d: 'M1061,700 h.1 M1134,700 h.1', line: true, dot: true },
+      { id: 'hasaki', d: 'M1097,527 h.1', line: true, dot: true }
+    ]
+  }
 ];
 
 function renderAnatomy() {
   const box = $('#anatomy');
   if (!box) return;
-  const byId = Object.fromEntries((CD.anatomy || []).map(p => [p.id, p]));
+  const parts = Object.fromEntries((CD.anatomy || []).map(p => [p.id, p]));
+  const num = id => ANATOMY_ORDER.indexOf(id) + 1;
 
-  const spots = ANATOMY_HOTSPOTS
-    .filter(s => byId[s.id])
-    .map((s, i) => `
-      <button class="an-hot" data-id="${s.id}" data-i="${i}" data-tx="${s.tx}" data-ty="${s.ty}"
-        style="left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%"
-        aria-label="${escapeHtml(byId[s.id].name)}"></button>`).join('');
-
-  // One focus dot per hotspot; a part shown in two views has two dots.
-  const dots = ANATOMY_HOTSPOTS
-    .filter(s => byId[s.id])
-    .map(s => `<div class="an-dot" data-id="${s.id}" style="left:${s.tx}%;top:${s.ty}%"></div>`).join('');
+  const stage = v => {
+    const [bx, by, bw, bh] = v.box;
+    const px = x => ((x - bx) / bw * 100).toFixed(2);
+    const py = y => ((y - by) / bh * 100).toFixed(2);
+    return `
+      <div class="an-view an-view-${v.id}" id="an-view-${v.id}" role="tabpanel" aria-labelledby="an-tab-${v.id}">
+        <div class="an-art" style="aspect-ratio:${bw}/${bh}">
+          <svg viewBox="${v.box.join(' ')}" role="img" aria-label="${escapeHtml(v.alt)}">
+            <image href="${v.art}" x="${bx}" y="${by}" width="${bw}" height="${bh}" />
+            ${v.outline ? `<path class="an-outline" d="${v.outline}" />` : ''}
+            ${v.shapes.map(s => `<path class="an-shape${s.line ? ' is-line' : ''}${s.dot ? ' is-dot' : ''}${s.hidden ? ' is-hidden' : ''}" data-part="${s.id}" d="${s.d}" />`).join('')}
+          </svg>
+          ${v.pins.map(p => `
+            <span class="an-lead ${p.side}" data-part="${p.id}" style="--x:${px(p.x)}%;--y:${py(p.y)}%"></span>
+            <button type="button" class="an-pin ${p.side}" data-part="${p.id}" style="--x:${px(p.x)}%;--y:${py(p.y)}%" aria-label="${escapeHtml(parts[p.id].name)}">
+              <span class="an-pill"><b>${num(p.id)}</b><span>${escapeHtml(parts[p.id].name)}</span></span>
+            </button>`).join('')}
+        </div>
+      </div>`;
+  };
 
   box.innerHTML = `
-    <div class="anatomy-stage">
-      <img class="anatomy-img" src="assets/knife-anatomy.webp" width="1536" height="1024" decoding="async"
-        alt="Labelled diagram of a Japanese knife showing handle, blade and clad construction"
-        onerror="this.closest('.anatomy-stage').classList.add('img-missing')" />
-      <div class="an-hotspots">${spots}</div>
-      <div class="an-dots" id="an-dots">${dots}</div>
-      <div class="an-missing">
-        <p><b>Anatomy image not found.</b></p>
-        <p>Save the diagram to <code>assets/knife-anatomy.webp</code> to see it here.</p>
+    <div class="an-tabs" role="tablist" aria-label="Drawing">
+      ${ANATOMY_VIEWS.map(v => `<button type="button" class="chip" role="tab" id="an-tab-${v.id}" data-view-tab="${v.id}" aria-controls="an-view-${v.id}">${v.tab}</button>`).join('')}
+    </div>
+    <div class="an-main">
+      <div class="an-stage">${ANATOMY_VIEWS.map(stage).join('')}</div>
+      <div class="an-info">
+        <div class="an-info-text" id="anatomy-info" aria-live="polite"></div>
+        <div class="an-step">
+          <button type="button" class="btn ghost small" id="an-prev">Previous</button>
+          <span id="an-count"></span>
+          <button type="button" class="btn small" id="an-next">Next part</button>
+        </div>
       </div>
     </div>
-    <div class="anatomy-info" id="anatomy-info">
-      <p>Hover or tap any label on the diagram to learn what that part of the knife does.</p>
+    <div class="an-index">
+      ${ANATOMY_GROUPS.map(g => `
+        <div>
+          <h4>${g.title}</h4>
+          ${g.ids.map(id => `<button type="button" class="an-row" data-part="${id}"><b>${num(id)}</b><span>${escapeHtml(parts[id].name)}</span></button>`).join('')}
+        </div>`).join('')}
     </div>`;
 
-  $$('.an-hot', box).forEach(hot => {
-    const show = () => showAnatomy(hot.dataset.id, hot);
-    hot.addEventListener('click', show);
-    hot.addEventListener('mouseenter', show);
-    hot.addEventListener('focus', show);
-  });
+  $$('[data-view-tab]', box).forEach(t => t.addEventListener('click', () => {
+    const view = ANATOMY_VIEWS.find(v => v.id === t.dataset.viewTab);
+    // Keep the selected part if this drawing shows it, otherwise start with its first.
+    const keep = view.pins.some(p => p.id === state.anatomyPart);
+    showAnatomy(keep ? state.anatomyPart : view.pins[0].id, view.id);
+  }));
+  $$('.an-pin, .an-shape', box).forEach(el =>
+    el.addEventListener('click', () => showAnatomy(el.dataset.part)));
+  $$('.an-row', box).forEach(el => el.addEventListener('click', () => {
+    showAnatomy(el.dataset.part);
+    // On phones the list sits below the drawing: bring the drawing back into view.
+    const top = $('.an-tabs', box).getBoundingClientRect().top;
+    if (top < 70) window.scrollBy({ top: top - 90, behavior: 'smooth' });
+  }));
+  const step = d => {
+    const n = ANATOMY_ORDER.length;
+    showAnatomy(ANATOMY_ORDER[(ANATOMY_ORDER.indexOf(state.anatomyPart) + d + n) % n]);
+  };
+  $('#an-prev').addEventListener('click', () => step(-1));
+  $('#an-next').addEventListener('click', () => step(1));
+
+  showAnatomy(state.anatomyPart || ANATOMY_ORDER[0], state.anatomyView);
 }
 
-function showAnatomy(id, hot) {
+/* Select a part: stay on the current drawing if it shows the part, otherwise
+   switch to the first one that does. */
+function showAnatomy(id, viewId = state.anatomyView) {
   const p = (CD.anatomy || []).find(x => x.id === id);
   if (!p) return;
-  // Light up every dot belonging to this part (some appear in two views).
-  $$('#an-dots .an-dot').forEach(d => d.classList.toggle('show', d.dataset.id === id));
+  const has = v => v.pins.some(pin => pin.id === id);
+  const view = ANATOMY_VIEWS.find(v => v.id === viewId && has(v)) || ANATOMY_VIEWS.find(has);
+  state.anatomyPart = id;
+  state.anatomyView = view.id;
+
+  const box = $('#anatomy');
+  $('.an-main', box).classList.toggle('is-tall', !!view.tall);
+  $$('.an-view', box).forEach(el => { el.hidden = el.id !== `an-view-${view.id}`; });
+  $$('[data-view-tab]', box).forEach(t => {
+    const on = t.dataset.viewTab === view.id;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', String(on));
+  });
+  $$('[data-part]', box).forEach(el => {
+    const on = el.dataset.part === id;
+    el.classList.toggle('sel', on);
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(on));
+  });
+
+  const [kanji, romaji] = p.jp.split(' · ');
   $('#anatomy-info').innerHTML = `
-    <div class="an-info-name">${escapeHtml(p.name)} <span class="an-jp">${escapeHtml(p.jp)}</span></div>
+    <div class="an-info-head">
+      <span class="an-info-kanji" lang="ja">${escapeHtml(kanji)}</span>
+      <div><h4>${escapeHtml(p.name)}</h4><span>${escapeHtml(romaji || '')}</span></div>
+    </div>
     <p>${escapeHtml(p.note)}</p>`;
+  $('#an-count').textContent = `${ANATOMY_ORDER.indexOf(id) + 1} of ${ANATOMY_ORDER.length}`;
 }
 
 /* ---------- Knife vs Knife ---------- */

@@ -25,6 +25,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Stamp build id
+        run: python3 .github/stamp-version.py "$GITHUB_SHA"
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

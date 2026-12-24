@@ -19,6 +19,8 @@ Plain HTML, CSS, and vanilla JavaScript — no build step and no dependencies.
 - `index.html` — page structure
 - `styles.css` — styling
 - `app.js` — game logic (rendering, quiz, XP, persistence)
+- `updates.js` — refresh button and version history
+- `version.json` — the version history shown in the app
 - `knives.json` — knife data, loaded via `fetch()` when served over http/https
 - `knives-data.js` — the same data embedded as a fallback so the page also works
   straight from `file://`
@@ -39,6 +41,10 @@ works — it falls back to the embedded data in `knives-data.js`.
 
 Pushing to the `main` branch automatically publishes the site to GitHub Pages
 via the workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+
+Each deploy is stamped with its commit, so the refresh button in the app finds
+every new version by itself. To add a line to the history people see, put a new
+entry at the top of `history` in `version.json`.
 
 > First deploy: in the repository, go to **Settings → Pages** and set the
 > **Source** to **GitHub Actions** if it isn't already.

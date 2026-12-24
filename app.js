@@ -97,6 +97,9 @@ const state = {
   modalKind: null,   // 'knife' | 'stone' | 'steel'
   // ---- Cloud / account (Supabase) ----
   user: null,          // signed-in Supabase user, or null
+  cloudReady: false,   // true once this user's cloud save was read (safe to overwrite)
+  sync: 'saving',      // 'saving' | 'synced' | 'failed'
+  deviceOnly: false,   // visitor chose to continue without cloud sign-in
   displayName: '',     // public leaderboard handle
   leaderboard: [],     // cached leaderboard rows
   chefResults: []      // cached chef-search results
@@ -151,24 +154,38 @@ function applyPayload(data) {
   state.steelsRead = new Set(data.steelsRead || []);
   state.libDiscovered = new Set(data.libDiscovered || []);
   state.recent = data.recent || null;
-  state.roll = data.roll || {};
-  // Migrate legacy single-record ownership -> an array of records so a knife
-  // can be owned more than once.
-  Object.keys(state.roll).forEach(id => {
-    const r = state.roll[id];
-    if (Array.isArray(r)) return;
-    if (r && r.owned) {
-      const { owned, ...rest } = r;
-      state.roll[id] = [rest];
-    } else {
-      delete state.roll[id];
-    }
-  });
+  state.roll = normalizeRoll(data.roll);
   state.achievements = new Set(data.achievements || []);
   state.seenQuiz = new Set(data.seenQuiz || []);
   if (data.dojo) state.dojo = { ...state.dojo, ...data.dojo };
   if (data.daily) state.daily = { ...state.daily, ...data.daily };
   if (data.dojoMode) state.dojoMode = data.dojoMode;
+}
+
+function normalizeRoll(roll) {
+  roll = roll || {};
+  // Migrate legacy single-record ownership -> an array of records so a knife
+  // can be owned more than once.
+  Object.keys(roll).forEach(id => {
+    const r = roll[id];
+    if (Array.isArray(r)) return;
+    if (r && r.owned) {
+      const { owned, ...rest } = r;
+      roll[id] = [rest];
+    } else {
+      delete roll[id];
+    }
+  });
+  return roll;
+}
+
+/* Drop saved ids that no longer exist in the data, so counts stay right. */
+function pruneProgress() {
+  if (!DOJO_MODES.some(m => m.id === state.dojoMode)) state.dojoMode = 'all';
+  state.collected = new Set([...state.collected].filter(id => state.byId[id]));
+  state.libDiscovered = new Set([...state.libDiscovered].filter(id => state.libById[id]));
+  state.steelsRead = new Set([...state.steelsRead].filter(id => state.steelById[id]));
+  Object.keys(state.roll).forEach(id => { if (!state.byId[id]) delete state.roll[id]; });
 }
 
 function loadProgress() {
@@ -192,22 +209,61 @@ let cloudTimer = null;
 function scheduleCloudSync() {
   if (!state.user || !window.SB || !window.SB.ready) return;
   clearTimeout(cloudTimer);
+  setSync('saving');
   cloudTimer = setTimeout(pushCloud, 1200);
+}
+
+/* Push right away instead of waiting for the debounce. */
+function flushCloud() {
+  clearTimeout(cloudTimer);
+  return pushCloud();
+}
+
+const SYNC_LABEL = { saving: 'saving…', synced: 'synced', failed: 'not synced, saved on this device' };
+function setSync(status) {
+  state.sync = status;
+  const el = $('#acct-sync');
+  if (el) el.textContent = SYNC_LABEL[status];
+}
+
+/* Read this user's cloud save and merge it in. Throws if it can't be read. */
+async function pullCloud(uid) {
+  const remote = await window.SB.fetchProgress(uid);
+  if (!state.user || state.user.id !== uid) return false;   // account changed meanwhile
+  mergeRemote(remote);
+  pruneProgress();
+  state.cloudReady = true;
+  return true;
 }
 
 /* Push the current progress + public leaderboard stats to Supabase. */
 async function pushCloud() {
-  if (!state.user || !window.SB || !window.SB.ready) return;
+  if (!state.user || !window.SB || !window.SB.ready) return false;
   const uid = state.user.id;
   try {
-    await window.SB.saveProgress(uid, progressPayload());
-    await window.SB.upsertProfile(uid, {
+    // Never overwrite a cloud save we haven't managed to read yet.
+    if (!state.cloudReady) {
+      if (!await pullCloud(uid)) return false;
+      localStorage.setItem(storeKey(), JSON.stringify(progressPayload()));
+      refreshProgressViews();
+    }
+    const saved = await window.SB.saveProgress(uid, progressPayload());
+    if (saved.error) throw saved.error;
+    if (!state.user || state.user.id !== uid) return false;
+    const profile = await window.SB.upsertProfile(uid, {
       display_name: state.displayName || null,
       xp: state.xp,
       knives_found: discoveredKnives(),
       knives_owned: ownedKnives()
     });
-  } catch (e) { console.warn('[SB] cloud push failed', e); }
+    if (profile.error) throw profile.error;
+    if (state.user && state.user.id === uid) setSync('synced');
+    return true;
+  } catch (e) {
+    console.warn('[SB] cloud push failed', e);
+    if (state.user && state.user.id === uid) setSync('failed');
+    return false;
+  }
 }
 
 /* Merge a remote payload into the current (local) state without losing local
@@ -225,8 +281,9 @@ function mergeRemote(remote) {
   addAll(state.seenQuiz, remote.seenQuiz);
   if (remote.recent && !state.recent) state.recent = remote.recent;
   if (remote.roll) {
-    Object.keys(remote.roll).forEach(id => {
-      if (!state.roll[id]) state.roll[id] = remote.roll[id];
+    const roll = normalizeRoll(remote.roll);
+    Object.keys(roll).forEach(id => {
+      if (!state.roll[id]) state.roll[id] = roll[id];
     });
   }
   if (remote.dojo) {
@@ -407,7 +464,8 @@ function updateHud() {
   $('#hud-xp').textContent = state.xp;
   $('#hud-collected').textContent = discoveredKnives();
   $('#hud-total').textContent = totalKnives();
-  $('#hud-rank').textContent = `${rank.emoji} ${rank.name}`;
+  $('#hud-rank').innerHTML = `${rank.emoji}<span class="rank-badge-name"> ${rank.name}</span>`;
+  $('#hud-rank').setAttribute('aria-label', `Rank: ${rank.name}. View your profile`);
 
   let pct = 100;
   if (nxt) {
@@ -505,13 +563,22 @@ function renderAccount() {
   // clear the other so element IDs (#auth-email, #auth-msg…) stay unique.
   const gate = $('#gate-account');
   const pop = $('#account');
-  const box = (!state.user && gate) ? gate : pop;
+  const box = (!state.user && !state.deviceOnly && gate) ? gate : pop;
   if (!box) return;
   if (gate && gate !== box) gate.innerHTML = '';
   if (pop && pop !== box) pop.innerHTML = '';
 
   if (!window.SB || !window.SB.ready) {
-    box.innerHTML = `<p class="empty-state">Cloud sync is unavailable right now. Your progress is still saved on this device.</p>`;
+    box.innerHTML = `<p class="empty-state">Cloud sync is unavailable right now. ${state.deviceOnly
+      ? 'Your progress is saved on this device only. Reload the page to try signing in again.'
+      : 'You can still use the full codex. Progress made this way stays on this device and is not added to an account.'}</p>
+      ${state.deviceOnly ? '' : '<button type="button" class="btn small" id="gate-continue">Continue on this device</button>'}`;
+    const go = $('#gate-continue');
+    if (go) go.addEventListener('click', () => {
+      state.deviceOnly = true;
+      renderAccount();
+      updateAuthUI();
+    });
     return;
   }
 
@@ -524,7 +591,7 @@ function renderAccount() {
           <span class="account-em">☁️</span>
           <div class="account-who-text">
             <div class="account-name">${escapeHtml(name)}</div>
-            <div class="account-sub">${escapeHtml(email)} · synced</div>
+            <div class="account-sub">${escapeHtml(email)} · <span id="acct-sync" aria-live="polite">${SYNC_LABEL[state.sync]}</span></div>
           </div>
         </div>
         <div class="account-edit">
@@ -542,7 +609,11 @@ function renderAccount() {
       </div>`;
 
     $('#acct-save-name').addEventListener('click', onSaveDisplayName);
-    $('#acct-logout').addEventListener('click', () => window.SB.signOut());
+    $('#acct-logout').addEventListener('click', async () => {
+      authMsg('Saving and logging out…');
+      await Promise.race([flushCloud(), new Promise(r => setTimeout(r, 3000))]);
+      window.SB.signOut();
+    });
     $('#acct-reset').addEventListener('click', resetProgress);
     $('#acct-delete').addEventListener('click', onDeleteAccount);
     return;
@@ -636,11 +707,11 @@ async function onSaveDisplayName() {
   state.displayName = name;
   authMsg('Saving…');
   try {
-    await window.SB.updateDisplayName(name);
-    await pushCloud();
+    const { error } = await window.SB.updateDisplayName(name);
+    if (error || !await flushCloud()) throw error || new Error('not synced');
     authMsg('Display name saved.');
     updateAuthUI();
-    renderLeaderboard();
+    loadLeaderboard();
   } catch (e) { authMsg('Could not save your name.', true); }
 }
 
@@ -661,14 +732,16 @@ async function resetProgress() {
 
   clearProgressState();
 
+  // The user asked to erase the cloud save too, so don't merge it back in.
+  state.cloudReady = !!state.user;
   saveProgress();
-  if (state.user) await pushCloud();
+  const synced = state.user ? await flushCloud() : true;
   refreshProgressViews();
   renderAccount();
   updateAuthUI();
   renderLeaderboard();
   loadLeaderboard();
-  toast('🧹 Progress reset.');
+  toast(synced ? '🧹 Progress reset.' : '🧹 Reset here. Your account will update when you are back online.');
 }
 
 /* Zero out every piece of saved progress in memory (does NOT persist or push —
@@ -748,7 +821,7 @@ function renderIntroPreview() {
 /* Show progress stats + rank only when signed in; otherwise just the Sign in
    button. Also keeps the account button label current. */
 function updateAuthUI() {
-  const on = !!state.user;
+  const on = !!state.user || state.deviceOnly;
   // Full gate: the app chrome stays hidden behind the intro page until signed in.
   document.body.classList.toggle('gated', !on);
   ['#hud-stat-collected', '#hud-stat-xp', '#hud-xp-track', '#hud-rank'].forEach(sel => {
@@ -757,7 +830,7 @@ function updateAuthUI() {
   });
   const btn = $('#hud-account');
   if (btn) {
-    btn.textContent = on ? 'Sign out' : 'Sign in';
+    btn.textContent = on ? 'Account' : 'Sign in';
     btn.classList.toggle('is-in', on);
     btn.setAttribute('aria-label', on ? 'Account menu' : 'Sign in');
   }
@@ -795,10 +868,9 @@ function renderLeaderboard() {
     box.innerHTML = `<p class="empty-state">No ranked chefs yet — sign in and start discovering to claim the top spot.</p>`;
     return;
   }
-  const myName = state.displayName;
   box.innerHTML = rows.map((r, i) => {
     const rank = rankFor(r.xp || 0);
-    const me = state.user && myName && r.display_name === myName;
+    const me = state.user && r.id === state.user.id;
     const pos = i + 1;
     const medal = pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : pos;
     return `
@@ -870,7 +942,7 @@ async function runChefSearch(query) {
   }
   box.innerHTML = rows.map((r, i) => {
     const rank = rankFor(r.xp || 0);
-    const me = state.user && state.displayName && r.display_name === state.displayName;
+    const me = state.user && r.id === state.user.id;
     return `
       <button type="button" class="lb-row${me ? ' me' : ''}" data-chef="${i}">
         <span class="lb-pos">${rank.emoji}</span>
@@ -892,7 +964,7 @@ function openChefProfile(profile) {
   const total = totalKnives();
   const owned = profile.knives_owned || 0;
   const name = profile.display_name || 'Anonymous chef';
-  const me = state.user && state.displayName && name === state.displayName;
+  const me = state.user && profile.id === state.user.id;
 
   $('#chef-emoji').textContent = rank.emoji;
   $('#chef-name').textContent = name + (me ? ' (you)' : '');
@@ -922,16 +994,22 @@ function initAuth() {
   renderLeaderboard();
   loadLeaderboard();
   if (!window.SB || !window.SB.ready) return;
+  // Retry a failed sync as soon as the connection is back.
+  window.addEventListener('online', () => { if (state.user && state.sync !== 'synced') flushCloud(); });
   window.SB.onAuthChange(session => {
     const u = session ? session.user : null;
     if (u && (!state.user || state.user.id !== u.id)) onSignedIn(u);
     else if (!u && state.user) onSignedOut();
-    else { renderAccount(); updateAuthUI(); }
+    // Token refreshes land here too: leave the forms alone so typing isn't lost.
+    else updateAuthUI();
   });
 }
 
 async function onSignedIn(user) {
+  clearTimeout(cloudTimer);
   state.user = user;
+  state.cloudReady = false;
+  state.sync = 'saving';
   // Reset the in-memory handle so a previous account's name can't linger.
   state.displayName = '';
   const meta = user.user_metadata || {};
@@ -943,20 +1021,26 @@ async function onSignedIn(user) {
   // identity's progress can leak in.
   clearProgressState();
   loadProgress();                        // reads this user's uid-scoped key
+  pruneProgress();
+  // Show the app straight away with what this device has; the cloud copy is
+  // merged in below.
   renderAccount();
+  updateAuthUI();
+  refreshProgressViews();
   toast('☁️ Signed in — syncing your codex…');
 
   try {
-    const remote = await window.SB.fetchProgress(user.id);
-    if (remote) mergeRemote(remote);     // this account's cloud save only
+    if (!await pullCloud(user.id)) return;   // this account's cloud save only
 
     if (!state.displayName) {
       const prof = await window.SB.fetchProfile(user.id);
       if (prof && prof.display_name) state.displayName = prof.display_name;
     }
   } catch (e) { console.warn('[SB] pull failed', e); }
-  saveProgress();          // persist merged result to this user's key + sync
-  await pushCloud();       // push the merged result to the cloud immediately
+  if (!state.user || state.user.id !== user.id) return;
+  saveProgress();          // persist merged result to this user's key
+  if (!await flushCloud()) toast('Could not sync. Progress is saved on this device for now.');
+  if (!state.user || state.user.id !== user.id) return;
   refreshProgressViews();
   renderAccount();
   updateAuthUI();
@@ -965,6 +1049,8 @@ async function onSignedIn(user) {
 }
 
 function onSignedOut() {
+  clearTimeout(cloudTimer);
+  state.cloudReady = false;
   state.user = null;
   state.displayName = '';
   // Drop the signed-out account's data from memory so nothing carries over to
@@ -1027,7 +1113,7 @@ function renderGrid() {
 
     if (locked) {
       return `
-      <article class="knife-card locked" data-id="${k.id}" style="animation-delay:${i * 55}ms" title="Undiscovered — tap to reveal">
+      <article class="knife-card locked" data-id="${k.id}" role="button" tabindex="0" style="animation-delay:${i * 55}ms" title="Undiscovered — tap to reveal">
         <span class="rarity-bar" style="background:${color}"></span>
         <div class="top">
           <span class="emoji">${k.emoji}</span>
@@ -1044,7 +1130,7 @@ function renderGrid() {
     }
 
     return `
-      <article class="knife-card ${collected ? 'collected' : ''}" data-id="${k.id}" style="animation-delay:${i * 55}ms">
+      <article class="knife-card ${collected ? 'collected' : ''}" data-id="${k.id}" role="button" tabindex="0" style="animation-delay:${i * 55}ms">
         <span class="rarity-bar" style="background:${color}"></span>
         <div class="top">
           <span class="emoji">${k.emoji}</span>
@@ -1069,7 +1155,7 @@ function renderGrid() {
 /* ---------- Compare table ---------- */
 function renderCompare() {
   $('#compare-body').innerHTML = state.knives.map(k => `
-    <tr data-id="${k.id}">
+    <tr data-id="${k.id}" tabindex="0">
       <td class="name-cell"><span class="em">${k.emoji}</span>${k.name}</td>
       <td>${k.bestFor[0]}</td>
       <td>${k.bladeLength}</td>
@@ -1086,7 +1172,7 @@ function renderStoneCompare() {
   const body = $('#stone-compare-body');
   if (!body) return;
   body.innerHTML = state.stones.map(s => `
-    <tr data-id="${s.id}">
+    <tr data-id="${s.id}" tabindex="0">
       <td class="name-cell"><span class="em">${s.emoji}</span>${s.name}</td>
       <td><span class="pill">${s.grit}</span></td>
       <td>${s.bestFor[0]}</td>
@@ -1167,7 +1253,10 @@ function openModal(id) {
   $('#m-similar').innerHTML = similar;
   $('#block-similar').style.display = similar ? '' : 'none';
   $$('#m-similar .similar-chip').forEach(btn => {
-    btn.addEventListener('click', () => openModal(btn.dataset.jump));
+    btn.addEventListener('click', () => {
+      openModal(btn.dataset.jump);
+      $('#modal-back .modal').scrollTop = 0;
+    });
   });
 
   $('#m-tip').textContent = k.tip;
@@ -1425,13 +1514,14 @@ function renderQuestion() {
     <div class="quiz-feedback" id="quiz-feedback"></div>
     <div class="quiz-foot">
       <span class="quiz-score">Score: <b>${state.quizScore}</b> / ${total}${streakBadge()}</span>
-      <button class="btn ghost small" id="quiz-skip">Skip</button>
+      ${state.quizIsDaily ? '' : '<button class="btn ghost small" id="quiz-skip">Skip</button>'}
     </div>`;
 
   $$('#answers .answer-btn').forEach(btn => {
     btn.addEventListener('click', () => answerQuestion(btn));
   });
-  $('#quiz-skip').addEventListener('click', nextQuestion);
+  // The Daily Dojo has no Skip: its bonus and streak are for answering all five.
+  $('#quiz-skip')?.addEventListener('click', nextQuestion);
 }
 
 function answerQuestion(chosenBtn) {
@@ -1565,9 +1655,10 @@ function renderDojoIntro() {
     const count = poolForMode(m.id).length;
     return `<button class="dojo-mode-chip ${m.id === mode ? 'active' : ''}" data-mode="${m.id}">${m.label}<span class="m-count">${count}</span></button>`;
   }).join('');
-  const focusNote = mode === 'knives' ? 'matching knives to the right task'
-    : mode === 'stones' ? 'whetstone grits and sharpening stages'
-    : mode === 'care' ? 'stropping, storage, and knife care'
+  const focusNote = mode === 'knife' ? 'matching knives to the right task'
+    : mode === 'steel' ? 'knife steels and how they behave'
+    : mode === 'sharpening' ? 'whetstone grits and sharpening stages'
+    : mode === 'care' ? 'cleaning, storage, and knife care'
     : 'knives, whetstone grits, strops, and knife care';
 
   $('#quiz-stage').innerHTML = `
@@ -2046,7 +2137,7 @@ function renderSteelGrid() {
   grid.innerHTML = list.map((s, i) => {
     const studied = state.steelsRead.has(s.id);
     return `
-      <article class="steel-card ${studied ? 'studied' : ''}" data-id="${s.id}" style="animation-delay:${i * 45}ms">
+      <article class="steel-card ${studied ? 'studied' : ''}" data-id="${s.id}" role="button" tabindex="0" style="animation-delay:${i * 45}ms">
         <div class="steel-top">
           <span class="steel-em">${s.emoji}</span>
           <span class="steel-type ${s.reactive ? 'reactive' : 'stainless'}">${s.reactive ? 'Reactive' : 'Stainless'}</span>
@@ -2585,7 +2676,7 @@ function showFixit(id) {
 }
 
 /* ---------- Knife anatomy ---------- */
-/* Interactive hotspots laid over the reference image (assets/knife-anatomy.png).
+/* Interactive hotspots laid over the reference image (assets/knife-anatomy.webp).
    x/y = centre of the hotspot as a percentage of the image; w/h size the
    invisible hit-area so it sits over the printed label. Some parts appear
    twice in the diagram (main view + magnified view) and so list two spots. */
@@ -2637,14 +2728,14 @@ function renderAnatomy() {
 
   box.innerHTML = `
     <div class="anatomy-stage">
-      <img class="anatomy-img" src="assets/knife-anatomy.png"
+      <img class="anatomy-img" src="assets/knife-anatomy.webp" width="1536" height="1024" decoding="async"
         alt="Labelled diagram of a Japanese knife showing handle, blade and clad construction"
         onerror="this.closest('.anatomy-stage').classList.add('img-missing')" />
       <div class="an-hotspots">${spots}</div>
       <div class="an-dots" id="an-dots">${dots}</div>
       <div class="an-missing">
         <p><b>Anatomy image not found.</b></p>
-        <p>Save the diagram to <code>assets/knife-anatomy.png</code> to see it here.</p>
+        <p>Save the diagram to <code>assets/knife-anatomy.webp</code> to see it here.</p>
       </div>
     </div>
     <div class="anatomy-info" id="anatomy-info">
@@ -2809,7 +2900,7 @@ async function init() {
   let data = null;
   try {
     // Prefer the JSON file (works when served over http/https).
-    const res = await fetch('knives.json');
+    const res = await fetch('knives.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error('Failed to load knives.json');
     data = await res.json();
   } catch (e) {
@@ -2846,18 +2937,10 @@ async function init() {
     state.quiz = state.quiz.concat(CD.steelQuiz);
   }
 
-  // Guard against an outdated saved Dojo mode.
-  if (!DOJO_MODES.some(m => m.id === state.dojoMode)) state.dojoMode = 'all';
-
   // Index every Greater Codex knife so the whole library is discoverable.
   buildLibraryIndex();
 
-  // prune any collected ids that no longer exist
-  state.collected = new Set([...state.collected].filter(id => state.byId[id]));
-  // prune library discoveries that no longer exist
-  state.libDiscovered = new Set([...state.libDiscovered].filter(id => state.libById[id]));
-  // prune roll entries for removed knives
-  Object.keys(state.roll).forEach(id => { if (!state.byId[id]) delete state.roll[id]; });
+  pruneProgress();
 
   renderFilters();
   renderGrid();
@@ -2891,6 +2974,9 @@ async function init() {
   $('#cta-explore').addEventListener('click', () => switchView('codex'));
   $('#cta-dojo').addEventListener('click', () => switchView('dojo'));
 
+  wireDialogs();
+  wireCardKeys();
+
   // Persistent navigation router.
   wireNav();
   wireSwipeNav();
@@ -2910,6 +2996,59 @@ async function init() {
   initAuth();
   wireChefSearch();
   wireRollAdd();
+}
+
+/* Shared behaviour for every pop-up: move focus in, keep Tab inside, lock the
+   page behind it, start at the top, and return focus on close. */
+function wireDialogs() {
+  const visible = el => el.offsetParent !== null && !el.disabled;
+  // Opening a knife re-renders its card, which drops focus, so remember it here.
+  let lastFocus = null;
+  document.addEventListener('focusin', e => { lastFocus = e.target; });
+  $$('.modal-back').forEach(back => {
+    let wasOpen = false;
+    let opener = null;
+    new MutationObserver(() => {
+      const open = back.classList.contains('open');
+      if (open === wasOpen) return;
+      wasOpen = open;
+      document.body.style.overflow = $('.modal-back.open') ? 'hidden' : '';
+      if (open) {
+        if (!back.contains(document.activeElement)) {
+          opener = document.activeElement === document.body ? lastFocus : document.activeElement;
+          back.querySelector('button')?.focus({ preventScroll: true });
+        }
+        back.firstElementChild.scrollTop = 0;
+      } else if (opener) {
+        // The card may have been re-rendered while the pop-up was open.
+        const target = opener.isConnected ? opener
+          : $$(`.view.is-active [data-id="${opener.dataset?.id}"]`)[0];
+        if (!$('.modal-back.open')) target?.focus({ preventScroll: true });
+        opener = null;
+      }
+    }).observe(back, { attributes: true, attributeFilter: ['class'] });
+
+    back.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const items = $$('button, input, select, textarea, a[href]', back).filter(visible);
+      if (!items.length) return;
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (document.activeElement === edge) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+      }
+    });
+  });
+}
+
+/* Let Enter and Space open cards and table rows, like a tap. */
+function wireCardKeys() {
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.matches('.knife-card, .steel-card, .compare tr[data-id]')) return;
+    e.preventDefault();
+    e.target.click();
+  });
 }
 
 /* Bind an input + clear button to a filtering callback. */

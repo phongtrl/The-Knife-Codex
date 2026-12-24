@@ -3,8 +3,6 @@
    A calm, minimal palette: warm paper, ink, clay, sage, wood.
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@300;400;500;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap');
-
 :root {
   --paper: #f4f1ea;
   --paper-2: #eae5da;
@@ -2093,3 +2091,98 @@ button.lb-row { width: 100%; text-align: left; font: inherit; cursor: pointer; }
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
 }
 
+/* ---------- Refresh button & version history ---------- */
+.refresh-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease);
+}
+.refresh-btn:hover { border-color: var(--ink-soft); }
+.refresh-btn.is-checking svg { animation: refreshSpin 0.9s linear infinite; }
+.refresh-btn.has-update { border-color: var(--clay); color: var(--clay); }
+.refresh-btn.has-update::after {
+  content: '';
+  position: absolute; top: -1px; right: -1px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--clay);
+  border: 2px solid var(--paper);
+}
+@keyframes refreshSpin { to { transform: rotate(360deg); } }
+
+.foot-version {
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: none; background: none; cursor: pointer;
+  font: inherit; color: var(--ink-soft);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.foot-version:hover { color: var(--ink); }
+
+.update-back { z-index: 110; }
+.update-card {
+  position: relative;
+  background: var(--card);
+  border-radius: calc(var(--radius) + 6px);
+  width: min(460px, 100%);
+  max-height: 84vh;
+  overflow-y: auto;
+  padding: 1.6rem;
+  box-shadow: var(--shadow);
+}
+.update-card h3 { font-family: var(--font-round); font-size: 1.25rem; margin: 0 2.5rem 1rem 0; }
+.update-card .close {
+  position: absolute; top: 1rem; right: 1rem;
+  width: 40px; height: 40px;
+  border: none; background: none; cursor: pointer;
+  font-size: 1rem; color: var(--ink-soft);
+}
+.update-now {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  min-height: 4.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--paper-2);
+  border-radius: var(--radius-sm);
+}
+.update-now b { display: block; font-size: 0.95rem; line-height: 1.35; }
+.update-now span { color: var(--ink-soft); font-size: 0.85rem; }
+.update-now .btn { flex: 0 0 auto; white-space: nowrap; }
+.update-now .btn:disabled { opacity: 0.5; cursor: default; }
+.ver-list { list-style: none; }
+.ver { padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+.ver:last-child { border-bottom: none; padding-bottom: 0; }
+.ver-head { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-round); }
+.ver-head time { margin-left: auto; font-family: var(--font); font-size: 0.8rem; color: var(--ink-soft); }
+.ver-tag { font-family: var(--font); font-size: 0.72rem; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); }
+.ver-tag.is-new { background: var(--clay); border-color: var(--clay); color: #fff; }
+.ver-title { font-weight: 500; margin: 0.1rem 0 0.35rem; }
+.ver ul { padding-left: 1.1rem; color: var(--ink-soft); font-size: 0.88rem; }
+.ver li + li { margin-top: 0.2rem; }
+
+/* ---------- Keyboard focus & phone fixes ---------- */
+.knife-card:focus-visible,
+.steel-card:focus-visible,
+.refresh-btn:focus-visible,
+.account-btn:focus-visible,
+.btn:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+table.compare tbody tr:focus-visible { outline: 2px solid var(--sage); outline-offset: -2px; }
+#gate-continue { margin-top: 0.8rem; }
+#gate-account .empty-state { padding: 0.5rem 0; text-align: left; }
+
+@media (max-width: 480px) {
+  /* Icon-only rank on phones so the title stays readable; the full name is on
+     Home and Profile. */
+  .rank-badge-name { display: none; }
+}
+
+@media (max-width: 720px) {
+  /* iPhones zoom the page when a focused field has text below 16px. */
+  input, select, textarea { font-size: 16px !important; }
+}

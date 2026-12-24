@@ -87,10 +87,12 @@
     },
 
     /* ---------- Progress (private per-user JSON blob) ---------- */
+    // Throws when the save could not be read, so a failed request is never
+    // mistaken for "this account has no save yet".
     async fetchProgress(userId) {
       const { data, error } = await client
         .from('progress').select('data').eq('user_id', userId).maybeSingle();
-      if (error) { console.warn('[SB] fetchProgress', error.message); return null; }
+      if (error) { throw error; }
       return data ? data.data : null;
     },
     saveProgress(userId, data) {
@@ -115,7 +117,7 @@
     async fetchLeaderboard(limit = 25) {
       const { data, error } = await client
         .from('profiles')
-        .select('display_name, xp, knives_found, knives_owned')
+        .select('id, display_name, xp, knives_found, knives_owned')
         .order('xp', { ascending: false })
         .order('knives_found', { ascending: false })
         .limit(limit);
@@ -127,7 +129,7 @@
       if (!q) return [];
       const { data, error } = await client
         .from('profiles')
-        .select('display_name, xp, knives_found, knives_owned, updated_at')
+        .select('id, display_name, xp, knives_found, knives_owned, updated_at')
         .ilike('display_name', `%${q}%`)
         .order('xp', { ascending: false })
         .limit(limit);

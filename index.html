@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The Knife Codex</title>
   <meta name="description" content="A calm, gamified guide to Japanese kitchen knives. Discover, compare, and master each knife." />
+  <!-- Filled in by .github/stamp-version.py on deploy; used by the refresh button. -->
+  <meta name="app-build" content="dev" />
+  <meta name="app-built-at" content="" />
+  <meta name="app-version" content="" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@300;400;500;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="gated">
 
@@ -99,6 +104,9 @@
           </div>
           <button class="rank-badge" id="hud-rank" title="View your profile" hidden>Apprentice</button>
         </div>
+        <button type="button" class="refresh-btn" id="hud-refresh" title="Newest version and history" aria-label="Check for the newest version" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3" /><path d="M20 4v7h-7" /></svg>
+        </button>
         <div class="account-menu">
           <button class="account-btn" id="hud-account" aria-haspopup="dialog" aria-expanded="false">Sign in</button>
           <div class="account-pop" id="account-pop" role="dialog" aria-label="Account" hidden>
@@ -406,11 +414,12 @@
     <div class="divider"></div>
     <p>Crafted with restraint · 一期一会 · Every cut, once in a lifetime.</p>
     <p>App developed by <a href="https://www.tiktok.com/@knifesharpening" target="_blank" rel="noopener">NAIFU ナイフ</a> · 2026 · Phong Vuoc Tran</p>
+    <button type="button" class="foot-version" id="foot-version">Version history</button>
   </footer>
 
   <!-- ===== Modal ===== -->
   <div class="modal-back" id="modal-back">
-    <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-name">
       <div class="modal-hero">
         <button class="close" id="modal-close" aria-label="Close">✕</button>
         <div class="m-discovery" id="m-discovery" aria-hidden="true">✦ New Discovery</div>
@@ -523,6 +532,22 @@
     </div>
   </div>
 
+  <!-- ===== Newest version & history ===== -->
+  <div class="modal-back update-back" id="update-back">
+    <div class="update-card" role="dialog" aria-modal="true" aria-labelledby="update-title">
+      <button class="close" id="update-close" aria-label="Close">✕</button>
+      <h3 id="update-title">Version history</h3>
+      <div class="update-now">
+        <div aria-live="polite">
+          <b id="update-status"></b>
+          <span id="update-detail"></span>
+        </div>
+        <button type="button" class="btn small" id="update-action">Check again</button>
+      </div>
+      <ol class="ver-list" id="update-history"></ol>
+    </div>
+  </div>
+
   <!-- ===== Confirm dialog ===== -->
   <div class="modal-back confirm-back" id="confirm-back">
     <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
@@ -544,5 +569,6 @@
   <script src="codex-data.js"></script>
   <script src="supabase.js"></script>
   <script src="app.js"></script>
+  <script src="updates.js"></script>
 </body>
 </html>

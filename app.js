@@ -412,6 +412,8 @@ function addXp(amount, reason) {
 
 function toast(msg) {
   const zone = $('#toast-zone');
+  // One at a time over an open window, so quick swiping doesn't pile them up.
+  if ($('#modal-back').classList.contains('open')) zone.replaceChildren();
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
@@ -1178,7 +1180,10 @@ function renderGrid() {
   }).join('');
 
   $$('.knife-card', grid).forEach(card => {
-    card.addEventListener('click', () => openModal(card.dataset.id));
+    card.addEventListener('click', () => {
+      stepThrough($$('#knife-grid .knife-card'), c => ({ kind: 'knife', id: c.dataset.id }));
+      openModal(card.dataset.id);
+    });
   });
 }
 
@@ -1218,6 +1223,7 @@ function renderStoneCompare() {
 /* Show or hide the knife-only detail blocks (techniques, geometry, steels,
    care, history, similar). Stones reuse the same modal without these. */
 function setKnifeOnly(visible) {
+  $('#m-stats-title').textContent = visible ? 'Knife Stats' : 'Ratings';
   $$('.knife-only').forEach(el => { el.style.display = visible ? '' : 'none'; });
 }
 
@@ -1326,7 +1332,117 @@ function openModal(id) {
   }
 }
 
+/* ---------- Next / previous inside the detail window ----------
+   The list being stepped through is the one the window was opened from,
+   with its search and filters; otherwise everything of that kind. */
+let stepList = null;
+const OPENERS = {
+  knife: id => openModal(id), library: id => openLibraryModal(id),
+  steel: id => openSteelModal(id), stone: id => openStoneModal(id)
+};
+const stepIndex = list => list.findIndex(x => x.id === state.modalId && x.kind === state.modalKind);
+function currentStepList() {
+  if (stepList && stepIndex(stepList) >= 0) return stepList;
+  const kind = state.modalKind;
+  const ids = kind === 'knife' ? state.knives.map(k => k.id)
+    : kind === 'library' ? Object.keys(state.libById)
+    : kind === 'steel' ? state.steels.map(s => s.id)
+    : state.stones.map(s => s.id);
+  return ids.map(id => ({ kind, id }));
+}
+/* Remember the cards as they are shown right now. */
+function stepThrough(cards, toStep) { stepList = [...cards].map(toStep); }
+
+function renderStep() {
+  const list = currentStepList();
+  const i = stepIndex(list);
+  $('#step-prev').disabled = i <= 0;
+  $('#step-next').disabled = i >= list.length - 1;
+  $('#step-count').textContent = `${i + 1} of ${list.length}`;
+}
+function stepModal(dir) {
+  const list = currentStepList();
+  const to = list[stepIndex(list) + dir];
+  if (!to) return false;
+  if (document.activeElement?.closest?.('.modal-page')) document.activeElement.blur();   // saves a field being edited
+  OPENERS[to.kind](to.id);
+  $('#modal-back .modal').scrollTop = 0;
+  renderStep();
+  return true;
+}
+
+function wireModalSteps() {
+  const modal = $('#modal-back .modal');
+  const page = $('#modal-page');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isOpen = () => $('#modal-back').classList.contains('open');
+  // Keep the counter right however the window was opened.
+  new MutationObserver(() => { if (isOpen()) renderStep(); }).observe($('#m-name'), { childList: true });
+
+  let busy = false;
+  async function go(dir, from = 0) {
+    if (busy) return;
+    busy = true;
+    const w = modal.clientWidth;
+    const slide = (a, b, ms) => calm.matches || !page.animate ? null
+      : page.animate([{ transform: `translateX(${a}px)`, opacity: 1 - Math.min(1, Math.abs(a) / w) }, { transform: `translateX(${b}px)`, opacity: 1 - Math.min(1, Math.abs(b) / w) }],
+        { duration: ms, easing: 'ease-out' }).finished.catch(() => {});
+    const list = currentStepList();
+    const has = !!list[stepIndex(list) + dir];
+    page.style.transform = '';
+    if (has) {
+      await slide(from, -dir * w, 130);
+      if (isOpen()) stepModal(dir);
+      await slide(dir * w * 0.6, 0, 170);
+    } else {
+      await slide(from, 0, 170);          // first or last: spring back
+    }
+    busy = false;
+  }
+  $('#step-prev').addEventListener('click', () => go(-1));
+  $('#step-next').addEventListener('click', () => go(1));
+  document.addEventListener('keydown', e => {
+    if (!isOpen() || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+    if (document.querySelector('.confirm-back.open')) return;
+    if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 'ArrowLeft') go(-1);
+  });
+
+  // Swipe: the page follows the finger once the move is clearly sideways.
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, mode = null;
+  modal.addEventListener('touchstart', e => {
+    mode = null;
+    if (busy || e.touches.length !== 1 || e.target.closest('input, select, textarea') || inScrollableX(e.target)) return;
+    ({ clientX: x0, clientY: y0 } = e.touches[0]);
+    t0 = Date.now(); dx = 0; mode = 'wait';
+  }, { passive: true });
+  modal.addEventListener('touchmove', e => {
+    if (!mode || mode === 'scroll') return;
+    dx = e.touches[0].clientX - x0;
+    const dy = e.touches[0].clientY - y0;
+    if (mode === 'wait') {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'swipe' : 'scroll';
+      if (mode === 'scroll') return;
+    }
+    const list = currentStepList();
+    const edge = !list[stepIndex(list) + (dx < 0 ? 1 : -1)];
+    page.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;
+    if (edge) dx /= 4;
+  }, { passive: true });
+  const end = e => {
+    if (mode !== 'swipe') { mode = null; return; }
+    mode = null;
+    const quick = Date.now() - t0 < 300 && Math.abs(dx) > 35;
+    if (e.type === 'touchend' && (quick || Math.abs(dx) > 70)) go(dx < 0 ? 1 : -1, dx);
+    else { page.style.transform = ''; }
+  };
+  modal.addEventListener('touchend', end);
+  modal.addEventListener('touchcancel', end);
+}
+
 function closeModal() {
+  stepList = null;
   $('#modal-back').classList.remove('open');
   document.body.style.overflow = '';
 }
@@ -1556,7 +1672,25 @@ function renderQuestion() {
   $('#quiz-skip')?.addEventListener('click', nextQuestion);
 }
 
+/* After an answer, a tap anywhere in the Dojo goes on to the next question. */
+let answeredAt = 0;
+let tappedOnAt = 0;
+function wireQuizTaps() {
+  $('#dojo').addEventListener('click', e => {
+    if (!$('#quiz-next') || e.target.closest('button, a')) return;
+    if (Date.now() - answeredAt < 400) return;          // a double tap on the answer
+    if (String(window.getSelection())) return;           // selecting text to copy
+    tappedOnAt = Date.now();
+    nextQuestion();
+    // Bring the new question into view if the explanation had pushed it up.
+    const stage = $('#quiz-stage');
+    if (stage.getBoundingClientRect().top < $('.topbar').offsetHeight) stage.scrollIntoView({ block: 'start' });
+  });
+}
+
 function answerQuestion(chosenBtn) {
+  if (Date.now() - tappedOnAt < 350) return;             // a double tap from the question before
+  answeredAt = Date.now();
   const q = state.round[state.quizIndex];
   const accepted = acceptedAnswers(q);
   const buttons = $$('#answers .answer-btn');
@@ -1604,6 +1738,7 @@ function answerQuestion(chosenBtn) {
   const isLast = state.quizIndex === state.round.length - 1;
   foot.innerHTML = `
     <span class="quiz-score">Score: <b>${state.quizScore}</b> / ${state.round.length}${streakBadge()}</span>
+    <span class="quiz-tap">Tap anywhere to continue</span>
     <button class="btn small" id="quiz-next">${isLast ? 'See Result' : 'Next Task'}</button>`;
   $('#quiz-next').addEventListener('click', nextQuestion);
 }
@@ -2048,6 +2183,7 @@ function renderLibrary() {
   $$('.lib-item', box).forEach(item => {
     item.addEventListener('click', () => {
       const id = item.dataset.libId;
+      stepThrough($$('#library .lib-item'), x => ({ kind: x.dataset.featured ? 'knife' : 'library', id: x.dataset.libId }));
       if (item.dataset.featured) openModal(id);
       else openLibraryModal(id);
     });
@@ -2295,7 +2431,10 @@ function renderSteelGrid() {
       </article>`;
   }).join('');
 
-  $$('.steel-card', grid).forEach(c => c.addEventListener('click', () => openSteelModal(c.dataset.id)));
+  $$('.steel-card', grid).forEach(c => c.addEventListener('click', () => {
+    stepThrough($$('#steel-grid .steel-card'), x => ({ kind: 'steel', id: x.dataset.id }));
+    openSteelModal(c.dataset.id);
+  }));
 }
 
 /* Reuse the shared detail modal to present a steel entry. */
@@ -3246,6 +3385,8 @@ async function init() {
   document.addEventListener('click', () => toggleAccountPop(false));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleAccountPop(false); });
   wireCodexTabs();
+  wireModalSteps();
+  wireQuizTaps();
   $('#cta-explore').addEventListener('click', () => switchView('codex'));
   $('#cta-dojo').addEventListener('click', () => switchView('dojo'));
 

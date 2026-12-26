@@ -2335,3 +2335,32 @@ body.gated .intro-gate { background: var(--paper); }
 .codex-tab:focus-visible { outline: 2px solid var(--sage); outline-offset: -3px; border-radius: 8px; }
 @media (min-width: 721px) { .codex-tab { font-size: 1rem; } .codex-tab small { font-size: 0.82rem; } }
 @media (max-width: 350px) { .codex-tab { font-size: 0.8rem; } .codex-tab small { font-size: 0.7rem; } }
+
+/* ---------- Next / previous in the detail window ---------- */
+.modal { overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; }
+.modal-step {
+  position: sticky; bottom: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.4rem 0.6rem; background: var(--card); border-top: 1px solid var(--line);
+}
+.step-btn {
+  min-height: 46px; min-width: 104px; padding: 0 0.9rem; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font-family: var(--font-round); font-weight: 700; font-size: 0.95rem; color: var(--ink);
+}
+#step-prev { text-align: left; }
+#step-next { text-align: right; }
+.step-btn:hover:not(:disabled) { background: var(--paper-2); }
+.step-btn:disabled { color: var(--ink-soft); opacity: 0.45; cursor: default; }
+.step-btn:focus-visible { outline: 2px solid var(--sage); outline-offset: -2px; }
+.step-count { color: var(--ink-soft); font-size: 0.85rem; white-space: nowrap; }
+
+/* ---------- Dojo: tap anywhere to continue ---------- */
+.answer-btn:disabled { pointer-events: none; }
+#quiz-stage { scroll-margin-top: calc(var(--topbar-h, 64px) + 12px); }
+#dojo:has(#quiz-next) { cursor: pointer; }
+.quiz-tap { flex: 1; text-align: right; font-size: 0.82rem; opacity: 0.75; }
+@media (max-width: 480px) { .quiz-tap { order: 3; flex: 1 0 100%; text-align: center; } }
+/* Messages stay clear of the buttons in an open window. */
+.toast-zone, .ach-zone { pointer-events: none; }
+body:has(#modal-back.open) .toast-zone { bottom: auto; top: 0.5rem; width: calc(100% - 1.5rem); }
+body:has(#modal-back.open) .toast { max-width: 100%; padding-block: 0.4rem; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

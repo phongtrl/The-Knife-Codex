@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.9.2",
+      "date": "2026-12-26",
+      "title": "Swipe to learn faster",
+      "changes": [
+        "Swipe left or right in an open knife, steel or stone to see the next one",
+        "Previous and Next buttons, and arrow keys on a computer",
+        "In the Dojo, tap anywhere after answering to go on"
+      ]
+    },
+    {
       "version": "1.9.1",
       "date": "2026-12-26",
       "title": "Codex tabs",

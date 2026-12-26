@@ -426,6 +426,7 @@
   <!-- ===== Modal ===== -->
   <div class="modal-back" id="modal-back">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-name">
+      <div class="modal-page" id="modal-page">
       <div class="modal-hero">
         <button class="close" id="modal-close" aria-label="Close">✕</button>
         <div class="m-discovery" id="m-discovery" aria-hidden="true">✦ New Discovery</div>
@@ -438,7 +439,7 @@
         <p class="lead" id="m-purpose"></p>
 
         <div class="detail-block">
-          <div class="d-title">Knife Stats</div>
+          <div class="d-title" id="m-stats-title">Knife Stats</div>
           <div class="stat-grid" id="m-stats"></div>
         </div>
 
@@ -508,6 +509,12 @@
           <span class="bulb">💡</span>
           <span id="m-tip"></span>
         </div>
+      </div>
+      </div><!-- /modal-page -->
+      <div class="modal-step" id="modal-step">
+        <button type="button" class="step-btn" id="step-prev" aria-label="Previous">‹ <span>Previous</span></button>
+        <span class="step-count" id="step-count" aria-live="polite"></span>
+        <button type="button" class="step-btn" id="step-next" aria-label="Next"><span>Next</span> ›</button>
       </div>
     </div>
   </div>

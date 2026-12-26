@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.8.2",
+      "date": "2026-12-26",
+      "title": "A tidier Home page",
+      "changes": [
+        "Tap your latest find to open that knife",
+        "Home changes when you have found every knife, and points to what is left",
+        "Clearer numbers for steels read and knives you own",
+        "Fixed a small notch in the honesuki drawing"
+      ]
+    },
+    {
       "version": "1.8.1",
       "date": "2026-12-24",
       "title": "Logo fix",

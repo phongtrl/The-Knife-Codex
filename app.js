@@ -808,6 +808,12 @@ function renderHomeRack() {
     { interactive: true, nameOf: id => state.byId[id].name });
   $$('.rack-knife', box).forEach(g => g.addEventListener('click', () => openModal(g.dataset.id)));
   const n = state.collected.size;
+  // Greet newcomers; tell chefs who have found everything something new.
+  const all = discoveredKnives() >= totalKnives();
+  $('#home-title').textContent = all ? 'You’ve found every knife in the codex.' : 'Meet the knives of the Japanese kitchen.';
+  $('#home-lede').textContent = all
+    ? `All ${totalKnives()} knives are yours to read about. Keep what you know sharp in the Dojo.`
+    : 'Explore the codex, learn what every knife is made for, then test your instincts in the Dojo.';
   $('#home-rack-note').textContent = n >= state.knives.length
     ? 'Your rack is complete. Tap a knife to read about it.'
     : `${n} of ${state.knives.length} essential knives on your rack. Tap a shadow to discover it.`;
@@ -2946,19 +2952,29 @@ function renderVsBody() {
 function continueRecommendation() {
   const today = todayKey();
   if (!(state.daily.done && state.daily.date === today)) {
-    return { label: 'Your Daily Dojo is ready — five quick questions.', cta: 'Daily Dojo', action: () => switchView('dojo') };
+    return { title: 'Today’s Daily Dojo', label: 'Five quick questions.', cta: 'Start', action: () => switchView('dojo') };
   }
   if (state.collected.size < state.knives.length) {
-    return { label: 'Discover the rest of the Codex.', cta: 'Open Codex', action: () => switchView('codex') };
+    return { title: 'Fill your rack', label: 'Discover the rest of the ten essential knives.', cta: 'Open Codex', action: () => switchView('codex') };
+  }
+  const left = totalKnives() - discoveredKnives();
+  if (left > 0) {
+    return {
+      title: 'Explore the Greater Codex',
+      label: `${left} ${left === 1 ? 'knife' : 'knives'} left to discover.`,
+      cta: 'Explore',
+      action: () => { switchView('codex'); setTimeout(() => $('#library-section')?.scrollIntoView({ behavior: 'smooth' }), 120); }
+    };
   }
   if (state.steelsRead.size < state.steels.length) {
     return {
-      label: 'Study the steels behind the blades.',
+      title: 'Study the steels',
+      label: 'Learn what the blades are made of.',
       cta: 'Steel Codex',
       action: () => { switchView('codex'); setTimeout(() => $('#steel-section')?.scrollIntoView({ behavior: 'smooth' }), 120); }
     };
   }
-  return { label: 'Keep your instincts sharp in the Dojo.', cta: 'Enter Dojo', action: () => switchView('dojo') };
+  return { title: 'Keep practising', label: 'Today’s questions are done. The Dojo is always open.', cta: 'Enter Dojo', action: () => switchView('dojo') };
 }
 
 function renderDashboard() {
@@ -2988,9 +3004,11 @@ function renderDashboard() {
   const rec = continueRecommendation();
 
   const recentKnife = recent && state.knives.find(k => k.name === recent.name);
+  const recentLib = recent && !recentKnife && Object.keys(state.libById).find(id => state.libById[id].name === recent.name);
+  const steelNote = steelFound >= steelTotal ? `All ${steelTotal} steels read` : `${steelFound} of ${steelTotal} steels read`;
   box.innerHTML = `
     <div class="dash-cta">
-      <div class="dash-cta-tx"><b>Continue learning</b><span>${rec.label}</span></div>
+      <div class="dash-cta-tx"><b>${rec.title}</b><span>${rec.label}</span></div>
       <button class="btn" id="dash-continue">${rec.cta}</button>
     </div>
     <div class="dash-grid">
@@ -3004,23 +3022,30 @@ function renderDashboard() {
       </div>
       <div class="dash-card">
         <div class="dash-mlabel">Daily streak</div>
-        <div class="dash-metric">${streak} <span class="dash-metric-sub">${streak === 1 ? 'day' : 'days'}</span></div>
-        <div class="dash-sub">${dailyDone ? 'Done for today ✓' : 'Daily Dojo awaits'}</div>
+        <div class="dash-metric">${streak}<span class="dash-metric-sub"> ${streak === 1 ? 'day' : 'days'}</span></div>
+        <div class="dash-sub">${dailyDone ? 'Done for today ✓' : (streak ? 'Play today to keep it' : 'Play today to start')}</div>
       </div>
       <div class="dash-card">
-        <div class="dash-mlabel">Discovered</div>
+        <div class="dash-mlabel">Knives found</div>
         <div class="dash-metric">${found}<span class="dash-metric-sub"> of ${total}</span></div>
-        <div class="dash-sub">${steelFound} of ${steelTotal} steels, ${owned} owned</div>
+        <div class="dash-sub">${steelNote}</div>
+        ${owned ? `<div class="dash-sub">You own ${owned} ${owned === 1 ? 'knife' : 'knives'}</div>` : ''}
       </div>
-      <div class="dash-card dash-recent">
-        <div class="dash-mlabel">${recent ? 'Latest find' : 'Start discovering'}</div>
-        <div class="dash-recent-name">${recent ? escapeHtml(recent.name) : 'Open the Codex'}</div>
-        ${recentKnife ? knifeArt(recentKnife.id) : (recent ? `<div class="dash-recent-em">${escapeHtml(recent.emoji)}</div>` : knifeArt('gyuto', 'unknown'))}
-      </div>
+      <button type="button" class="dash-card dash-recent" id="dash-recent">
+        <span class="dash-mlabel">${recent ? 'Latest find' : 'Start discovering'}</span>
+        <span class="dash-recent-name">${recent ? escapeHtml(recent.name) : 'Your first knife'}</span>
+        ${recentKnife ? knifeArt(recentKnife.id) : (recent ? `<span class="dash-recent-em">${escapeHtml(recent.emoji)}</span>` : knifeArt('gyuto', 'unknown'))}
+      </button>
     </div>`;
 
   const cont = $('#dash-continue');
   if (cont) cont.addEventListener('click', rec.action);
+  $('#dash-recent').addEventListener('click', () => {
+    if (recentKnife) openModal(recentKnife.id);
+    else if (recentLib) openLibraryModal(recentLib);
+    else if (recent) switchView('codex');
+    else openModal('gyuto');
+  });
 }
 
 /* ---------- Boot ---------- */

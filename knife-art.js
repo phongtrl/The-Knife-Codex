@@ -35,7 +35,7 @@ const KNIFE_ART = {
         <path class="ka-bevel" d="${blade}" />
         <g clip-path="url(#clip-${id})">
           <path class="ka-face" d="${blade}" transform="translate(0,${-k.bevel})" />
-          <path class="ka-face" d="M-20,-5 H12 V${k.h - k.bevel} H-20Z" />
+          <path class="ka-face" d="M-20,-5 H0.5 V${k.h - k.bevel} H-20Z" />
         </g>
         <path class="ka-line" d="${blade}" />
       </symbol>`;

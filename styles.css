@@ -686,15 +686,13 @@ table.compare .name-cell .em { margin-right: 0.4rem; }
 }
 
 /* NAIFU credit links — match text color but a touch darker */
-.byline { color: var(--ink-soft); font-size: 0.85rem; margin-bottom: 0.9rem; }
-.byline a,
+.foot p, .hero .hero-rack p { text-wrap: balance; }
 .foot a {
   color: var(--ink);
   font-weight: 600;
   text-decoration: none;
   filter: brightness(0.82);
 }
-.byline a:hover,
 .foot a:hover { text-decoration: underline; }
 
 /* ---------- The Greater Codex (library) ---------- */
@@ -2155,7 +2153,9 @@ table.compare tbody tr:focus-visible { outline: 2px solid var(--sage); outline-o
 .ka-face { fill: #efeeea; }
 .ka-line { fill: none; stroke: #45423c; stroke-width: 1.6; stroke-linejoin: round; }
 .knife-art { display: block; width: 100%; height: auto; overflow: visible; }
-.knife-art.unknown, .rack-knife.unknown use { filter: brightness(0); opacity: 0.2; }
+.knife-art.unknown { filter: brightness(0); opacity: 0.2; }
+/* Solid, so the wooden rack does not show through the shadows. */
+.rack-knife.unknown use { filter: brightness(0) invert(0.76) sepia(0.12); }
 
 /* ---- Rack ---- */
 .rack { display: block; width: 100%; height: auto; overflow: visible; }
@@ -2166,7 +2166,7 @@ table.compare tbody tr:focus-visible { outline: 2px solid var(--sage); outline-o
 .rack-knife[role] { cursor: pointer; outline: none; }
 .rack-knife use { transition: transform 0.25s var(--ease), opacity 0.25s; }
 .rack-knife[role]:hover use, .rack-knife[role]:focus-visible use { transform: translateX(10px); }
-.rack-knife.unknown[role]:hover use { opacity: 0.4; }
+.rack-knife.unknown[role]:hover use { filter: brightness(0) invert(0.6) sepia(0.12); }
 .rack-knife[role]:focus-visible .rack-hit { stroke: var(--sage); stroke-width: 3; }
 
 /* ---- Home ---- */
@@ -2184,13 +2184,15 @@ table.compare tbody tr:focus-visible { outline: 2px solid var(--sage); outline-o
 .dash-card:hover { transform: none; box-shadow: var(--shadow-soft); }
 .dash-mlabel { font-size: 0.85rem; margin: 0 0 0.2rem; }
 .dash-sub { font-size: 0.82rem; margin-top: 0.25rem; }
-.dash-recent { text-align: left; }
+.dash-recent { text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; }
+.dash-recent:hover { border-color: var(--ink-soft); }
+.dash-recent:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+.dash-recent .knife-art { width: 100%; }
 .dash-recent-name { font-weight: 700; font-size: 1.15rem; margin-bottom: 0.7rem; }
 .dash-recent-em { font-size: 1.7rem; line-height: 1.2; margin: 0; }
 .dash-cta { margin: 0 0 1rem; background: var(--ink); border-color: var(--ink); color: var(--paper); flex-wrap: nowrap; }
 .dash-cta-tx span { color: rgba(244, 241, 234, 0.75); }
 .dash-cta .btn { background: var(--paper); border-color: var(--paper); color: var(--ink); flex: 0 0 auto; }
-.byline { margin: 1.6rem 0 0; text-align: center; }
 
 /* ---- Codex cards ---- */
 .section-head { margin-bottom: 1.4rem; }

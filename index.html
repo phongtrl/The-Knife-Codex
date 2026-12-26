@@ -183,13 +183,14 @@
       <div>
         <h3>The Greater Codex</h3>
       </div>
-      <p>Beyond the ten essentials lies a whole world of specialists. Tap any blade to discover it and add it to your collection.</p>
+      <p>Beyond the ten essentials lies a whole world of specialists, Japanese and Western. Tap any blade to discover it and add it to your collection.</p>
     </div>
     <div class="codex-search">
       <span class="search-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
       <input type="search" id="library-search" class="search-input" placeholder="Search the archive by name or use…" aria-label="Search the Greater Codex" autocomplete="off" />
       <button class="search-clear" id="library-search-clear" aria-label="Clear search" hidden>✕</button>
     </div>
+    <div class="filters" id="library-regions" role="group" aria-label="Show knives from"></div>
     <div class="library" id="library"></div>
   </section>
 
@@ -206,6 +207,7 @@
       <input type="search" id="steel-search" class="search-input" placeholder="Search steels by name or type…" aria-label="Search the Steel Codex" autocomplete="off" />
       <button class="search-clear" id="steel-search-clear" aria-label="Clear search" hidden>✕</button>
     </div>
+    <div class="filters" id="steel-regions" role="group" aria-label="Show steels from"></div>
     <div class="steel-grid" id="steel-grid"></div>
   </section>
 
@@ -269,6 +271,10 @@
       <p>Five fresh questions every day. Keep your streak alive and earn a completion bonus.</p>
     </div>
     <div class="daily-card" id="daily-dojo"><!-- injected by JS --></div>
+    <div class="remind" id="remind" hidden>
+      <div><b id="remind-label">Daily reminder</b><span id="remind-note"></span></div>
+      <button type="button" class="switch" id="remind-switch" role="switch" aria-checked="false" aria-labelledby="remind-label"><i></i></button>
+    </div>
   </section>
 
   <!-- ===== Dojo / Quiz ===== -->
@@ -559,6 +565,11 @@
     </div>
   </div>
 
+  <div class="nudge" id="nudge" role="status" hidden>
+    <div><b>Daily Dojo isn’t done yet</b><span id="nudge-text"></span></div>
+    <button type="button" class="btn small" id="nudge-start">Start</button>
+    <button type="button" class="nudge-x" id="nudge-x" aria-label="Not today">✕</button>
+  </div>
   <div class="toast-zone" id="toast-zone"></div>
   <div class="ach-zone" id="ach-zone"></div>
 
@@ -570,5 +581,6 @@
   <script src="app.js"></script>
   <script src="updates.js"></script>
   <script src="install.js"></script>
+  <script src="reminder.js"></script>
 </body>
 </html>

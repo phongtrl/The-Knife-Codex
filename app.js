@@ -72,6 +72,8 @@ const state = {
   search: '',        // Codex grid search query
   librarySearch: '', // Greater Codex archive search query
   steelSearch: '',   // Steel Codex search query
+  libraryRegion: 'all', // Greater Codex: all | japanese | western
+  steelRegion: 'all',   // Steel Codex: all | japanese | western
   collected: new Set(),
   readStones: new Set(),   // whetstone tiers whose detail was opened
   readLibrary: new Set(),  // Greater Codex families that were expanded
@@ -200,6 +202,7 @@ function saveProgress() {
     localStorage.setItem(storeKey(), JSON.stringify(progressPayload()));
   } catch (e) { /* storage may be unavailable */ }
   scheduleCloudSync();
+  document.dispatchEvent(new Event('codex:saved'));   // reminder.js keeps up
 }
 
 /* ---------- Cloud sync (Supabase) ---------- */
@@ -826,6 +829,7 @@ function updateAuthUI() {
   const on = !!state.user || state.deviceOnly;
   // Full gate: the app chrome stays hidden behind the intro page until signed in.
   document.body.classList.toggle('gated', !on);
+  document.dispatchEvent(new Event('codex:saved'));
   ['#hud-stat-collected', '#hud-stat-xp', '#hud-xp-track', '#hud-rank'].forEach(sel => {
     const el = $(sel);
     if (el) el.hidden = !on;
@@ -1462,6 +1466,7 @@ function renderDaily() {
         </div>
         <div class="daily-streak" title="Current streak">🔥 ${streak}</div>
       </div>`;
+    window.renderReminder?.();
     return;
   }
 
@@ -1476,6 +1481,7 @@ function renderDaily() {
       <button class="btn" id="daily-start">Start Daily Dojo</button>
     </div>`;
   $('#daily-start').addEventListener('click', startDaily);
+  window.renderReminder?.();
 }
 
 function startDaily() {
@@ -1721,7 +1727,8 @@ const LIBRARY = [
       { name: 'Kiritsuke', kanji: '切付', jp: 'To Cut and Mark', note: 'The angular hybrid of slicer and vegetable knife — traditionally single-bevelled and carried as a head chef\'s badge of rank.' },
       { name: 'Kiritsuke Gyuto', kanji: '切付牛刀', jp: 'Kiritsuke-Tipped Cow Sword', note: 'A double-bevel gyuto wearing the sword-like kiritsuke tip: everyday versatility with a dramatic point.' },
       { name: 'Kengata', kanji: '剣型', jp: 'Sword Shape', note: 'A gyuto or santoku reshaped with a bold, pointed reverse-tanto tip for extra control at the point.' },
-      { name: 'Funayuki', kanji: '舟行', jp: 'Going Aboard', note: 'The fisherman\'s all-purpose knife: a slim, deba-like blade thin enough to handle both fish and vegetables at sea.' }
+      { name: 'Funayuki', kanji: '舟行', jp: 'Going Aboard', note: 'The fisherman\'s all-purpose knife: a slim, deba-like blade thin enough to handle both fish and vegetables at sea.' },
+      { name: 'Hakata Bocho', kanji: '博多包丁', jp: 'Hakata Knife', note: 'The home knife of Hakata in Kyushu: a bunka relative with a triangular nose and a curved spine.' }
     ]
   },
   {
@@ -1735,7 +1742,8 @@ const LIBRARY = [
       { name: 'Kamagata Usuba', kanji: '鎌形薄刃', jp: 'Sickle-Shaped Thin Blade', note: 'The Kansai-region usuba, its pointed sickle tip adding fine detail work to the flat edge.' },
       { name: 'Mukimono', kanji: '剥き物', jp: 'Decorative Peeling', note: 'A slender knife made for carving elaborate vegetable garnishes and edible decorations.' },
       { name: 'Kawamuki', kanji: '皮剥き', jp: 'Peeling', note: 'A small, nimble blade dedicated to peeling the skin from fruit and vegetables.' },
-      { name: 'Negikiri', kanji: '葱切', jp: 'Scallion Cutter', note: 'A specialist for shaving green onions and leeks into fine, feathery strands.' }
+      { name: 'Negikiri', kanji: '葱切', jp: 'Scallion Cutter', note: 'A specialist for shaving green onions and leeks into fine, feathery strands.' },
+      { name: 'Suikakiri', kanji: '西瓜切', jp: 'Watermelon Cutter', note: 'A long, thin rectangular blade, like a stretched nakiri, that crosses a whole watermelon in one cut.' }
     ]
   },
   {
@@ -1747,7 +1755,8 @@ const LIBRARY = [
       { name: 'Petty', kanji: 'ペティ', jp: 'Petite', note: 'The nimble sidekick for peeling, trimming and detail too fine for a full-size blade.' },
       { name: 'Ko-Bunka', kanji: '小文化', jp: 'Small Bunka', note: 'A pocket-sized bunka: the K-tip precision of its big sibling in a petty-length blade.' },
       { name: 'Ko-Santoku', kanji: '小三徳', jp: 'Small Santoku', note: 'A compact three-virtue knife, ideal for smaller hands and lighter prep.' },
-      { name: 'Ko-Gyuto', kanji: '小牛刀', jp: 'Small Cow Sword', note: 'A short chef\'s knife that bridges the gap between a petty and a full gyuto.' }
+      { name: 'Ko-Gyuto', kanji: '小牛刀', jp: 'Small Cow Sword', note: 'A short chef\'s knife that bridges the gap between a petty and a full gyuto.' },
+      { name: 'Kurimuki', kanji: '栗むき', jp: 'Chestnut Peeler', note: 'A very short, stiff blade for peeling chestnuts, and handy for shaping fruit and small vegetables.' }
     ]
   },
   {
@@ -1762,7 +1771,9 @@ const LIBRARY = [
       { name: 'Ko-Deba', kanji: '小出刃', jp: 'Small Deba', note: 'A pint-sized deba for breaking down small fish with control.' },
       { name: 'Mioroshi Deba', kanji: '身卸出刃', jp: 'Filleting Deba', note: 'Longer and slimmer than a hon-deba, it both butchers and slices in one blade.' },
       { name: 'Funayuki Deba', kanji: '舟行出刃', jp: 'Boat Deba', note: 'A deba-shaped funayuki: light enough for fine work, sturdy enough for small bones.' },
-      { name: 'Ajikiri', kanji: '鯵切', jp: 'Horse-Mackerel Cutter', note: 'A tiny deba sized precisely for aji and other small fish.' }
+      { name: 'Ajikiri', kanji: '鯵切', jp: 'Horse-Mackerel Cutter', note: 'A tiny deba sized precisely for aji and other small fish.' },
+      { name: 'Yo-Deba', kanji: '洋出刃', jp: 'Western Deba', note: 'A heavy deba with a double-bevel edge and a Western handle, made for tougher jobs like chicken, crab and lobster.' },
+      { name: 'Saikachi Deba', kanji: 'サイカチ出刃', jp: 'Saikachi Deba', note: 'A fishmonger\'s deba with a flat, blunt tip, so the roe can be taken out without piercing it.' }
     ]
   },
   {
@@ -1775,7 +1786,8 @@ const LIBRARY = [
       { name: 'Takohiki', kanji: '蛸引', jp: 'Octopus Puller', note: 'The Kanto-style slicer with a squared-off tip, favoured for octopus and sashimi.' },
       { name: 'Fuguhiki', kanji: '河豚引', jp: 'Pufferfish Puller', note: 'A thinner, more flexible yanagiba for slicing fugu translucently thin.' },
       { name: 'Sakimaru Takohiki', kanji: '先丸蛸引', jp: 'Round-Tipped Octopus Puller', note: 'A takohiki finished with an elegant rounded sword tip; a premium sashimi blade.' },
-      { name: 'Kensaki Yanagiba', kanji: '剣先柳刃', jp: 'Sword-Tip Willow Blade', note: 'The Kansai yanagiba capped with a kiritsuke-style pointed tip.' }
+      { name: 'Kensaki Yanagiba', kanji: '剣先柳刃', jp: 'Sword-Tip Willow Blade', note: 'The Kansai yanagiba capped with a kiritsuke-style pointed tip.' },
+      { name: 'Sushikiri', kanji: '寿司切', jp: 'Sushi Cutter', note: 'A long blade with an evenly curved edge that rocks through sushi rolls and pressed sushi. Popular in Kansai.' }
     ]
   },
   {
@@ -1797,7 +1809,12 @@ const LIBRARY = [
       { name: 'Katsuo Hocho', kanji: '鰹包丁', jp: 'Bonito Knife', note: 'Shaped for cleanly slicing skipjack tuna and bonito.' },
       { name: 'Kujira Hocho', kanji: '鯨包丁', jp: 'Whale Knife', note: 'A historic long blade once used to portion whale meat.' },
       { name: 'Sakekiri', kanji: '鮭切', jp: 'Salmon Cutter', note: 'A long knife tuned for slicing whole salmon.' },
-      { name: 'Kaniwari', kanji: '蟹割', jp: 'Crab Splitter', note: 'A sturdy tool for cracking and splitting crab shells.' }
+      { name: 'Kaniwari', kanji: '蟹割', jp: 'Crab Splitter', note: 'A sturdy tool for cracking and splitting crab shells.' },
+      { name: 'Dojosaki', kanji: 'どじょう裂', jp: 'Loach Splitter', note: 'A small, thin cousin of the Tokyo eel knife for opening loach and conger eel. Also called anagosaki.' },
+      { name: 'Ikasaki', kanji: 'イカサキ', jp: 'Squid Splitter', note: 'A small knife with a rounded spine for opening and cleaning squid.' },
+      { name: 'Tarasaki', kanji: '鱈裂き', jp: 'Cod Splitter', note: 'A cod specialist with a notch at the heel, so the hand can grip close to the blade.' },
+      { name: 'Kaimuki', kanji: '貝剥', jp: 'Shellfish Opener', note: 'A small blade for opening scallops, oysters and other shellfish. It has many regional shapes.' },
+      { name: 'Gishiki Bocho', kanji: '儀式包丁', jp: 'Ceremonial Knife', note: 'Used in a ritual where the cook fillets a fish with only this knife and long chopsticks, never touching it by hand.' }
     ]
   },
   {
@@ -1808,6 +1825,7 @@ const LIBRARY = [
     items: [
       { name: 'Honesuki', kanji: '骨スキ', jp: 'Bone Remover', note: 'A stiff, triangular knife for boning poultry around the joints.' },
       { name: 'Garasuki', kanji: 'ガラスキ', jp: 'Poultry Boner', note: 'A larger, heavier honesuki for breaking down whole birds.' },
+      { name: 'Hankotsu', kanji: 'はんこつ', jp: 'Butcher\'s Boning Knife', note: 'A narrow, stiff boning knife with a thick spine, first made for cutting beef from hanging carcasses.' },
       { name: 'Sujihiki', kanji: '筋引', jp: 'Sinew Slicer', note: 'The double-bevel carving knife for long, clean strokes through cooked and raw meat.' },
       { name: 'Chukabocho', kanji: '中華包丁', jp: 'Chinese Knife', note: 'The Japanese take on the Chinese cleaver, light enough for endless vegetable work.' },
       { name: 'Reito Hocho', kanji: '冷凍包丁', jp: 'Frozen Knife', note: 'A tough, often serrated blade made to saw through frozen foods.' }
@@ -1826,6 +1844,46 @@ const LIBRARY = [
       { name: 'Pankiri', kanji: 'パン切', jp: 'Bread Knife', note: 'The Japanese serrated bread knife.' },
       { name: 'Kashikiri', kanji: '菓子切', jp: 'Confection Cutter', note: 'A fine blade for slicing delicate wagashi and sweets.' }
     ]
+  },
+  {
+    title: 'Western Kitchen Knives',
+    kanji: '洋包丁',
+    region: 'western',
+    emoji: '🍽️',
+    blurb: 'European and American classics for everyday cooking, from the chef\'s knife to the bread knife.',
+    items: [
+      { name: 'French Chef\'s Knife', kanji: '', jp: 'Couteau de chef', note: 'A fairly straight edge that rises near the tip, in a slim and light blade. Good for slicing, and the shape behind the gyuto.' },
+      { name: 'German Chef\'s Knife', kanji: '', jp: 'Kochmesser', note: 'Wider and heavier, with a deep, continuous curve made for rocking through herbs and vegetables.' },
+      { name: 'Utility Knife', kanji: '', jp: 'The In-Between', note: 'Between a chef\'s knife and a paring knife in size, for sandwiches, fruit and smaller cuts of meat.' },
+      { name: 'Paring Knife', kanji: '', jp: 'Couteau d\'office', note: 'A short, pointed blade for peeling, trimming and other work in the hand.' },
+      { name: 'Bird\'s Beak Knife', kanji: '', jp: 'Bec d\'oiseau', note: 'A tiny blade that curves down like a beak, following round vegetables when peeling or turning them. Also called a tourné knife.' },
+      { name: 'Sheep\'s Foot Paring Knife', kanji: '', jp: 'Straight-Edged Parer', note: 'A paring knife with a straight edge and a dropped tip, neat for small cuts flat on the board.' },
+      { name: 'Tomato Knife', kanji: '', jp: 'Couteau à tomates', note: 'A small, finely serrated blade that bites through tomato skin without squashing the inside.' },
+      { name: 'Bread Knife', kanji: '', jp: 'Brotmesser', note: 'A long serrated blade that saws through a hard crust and leaves the soft crumb whole.' },
+      { name: 'Offset Bread Knife', kanji: '', jp: 'Deli Knife', note: 'A bread knife with the handle set above the blade, so your knuckles stay clear of the board.' },
+      { name: 'Carving Knife', kanji: '', jp: 'Tranchelard', note: 'A long, narrow, pointed blade for even slices of roast meat and poultry.' },
+      { name: 'Steak Knife', kanji: '', jp: 'Couteau à steak', note: 'The sharp one at the table: small, pointed, and either serrated or plain.' }
+    ]
+  },
+  {
+    title: 'Western Butchery & Specialists',
+    kanji: '西洋専門',
+    region: 'western',
+    emoji: '🥩',
+    blurb: 'Blades for meat, fish, cheese and shellfish from the Western kitchen.',
+    items: [
+      { name: 'Boning Knife', kanji: '', jp: 'Couteau à désosser', note: 'A narrow, pointed blade for working around bones. Stiff versions suit beef and pork, flexible ones suit poultry and fish.' },
+      { name: 'Fillet Knife', kanji: '', jp: 'Filet de sole', note: 'A thin, very flexible blade that bends along the backbone and slides between fish and skin.' },
+      { name: 'Breaking Knife', kanji: '', jp: 'Carcass Breaker', note: 'A curved butcher\'s blade for dividing a carcass into large cuts.' },
+      { name: 'Cimeter', kanji: '', jp: 'Scimitar Steak Knife', note: 'A long, upswept blade that cuts steaks from large pieces of meat in one sweep.' },
+      { name: 'Butcher Knife', kanji: '', jp: 'Couteau de boucher', note: 'A broad, heavy blade with a curved edge for portioning big pieces of meat.' },
+      { name: 'Meat Cleaver', kanji: '', jp: 'Couperet', note: 'A thick, heavy blade that uses its weight to chop through bone. Not to be confused with the thin Chinese cleaver.' },
+      { name: 'Ham Slicer', kanji: '', jp: 'Cuchillo jamonero', note: 'A long, narrow, flexible blade for shaving thin slices from a whole cured ham.' },
+      { name: 'Salmon Slicer', kanji: '', jp: 'Couteau à saumon', note: 'A long, thin, round-tipped blade, often with hollows along the side so smoked salmon doesn\'t stick.' },
+      { name: 'Cheese Knife', kanji: '', jp: 'Couteau à fromage', note: 'Often has holes in the blade so soft cheese lets go, and a forked tip for serving.' },
+      { name: 'Oyster Knife', kanji: '', jp: 'Couteau à huîtres', note: 'A short, thick, blunt-edged blade that pries the shell open instead of cutting it.' },
+      { name: 'Mezzaluna', kanji: '', jp: 'Half Moon', note: 'An Italian curved blade with a handle at each end, rocked back and forth over herbs.' }
+    ]
   }
 ];
 
@@ -1839,6 +1897,7 @@ function buildLibraryIndex() {
       const featuredId = codexByName.get(it.name.toLowerCase()) || null;
       it._featuredId = featuredId;
       it._family = g.title;
+      it._region = g.region || 'japanese';
       it._emoji = g.emoji;
       if (featuredId) {
         it._id = featuredId;
@@ -1880,7 +1939,22 @@ function maybeCollectionComplete() {
   }
 }
 
+/* All / Japanese / Western buttons above the Greater Codex and Steel Codex. */
+const REGIONS = [['all', 'All'], ['japanese', 'Japanese'], ['western', 'Western']];
+const inRegion = (x, region) => region === 'all' || (x.region || 'japanese') === region;
+function renderRegionChips(sel, current, onPick) {
+  const box = $(sel);
+  if (!box) return;
+  box.innerHTML = REGIONS.map(([id, label]) =>
+    `<button type="button" class="chip ${id === current ? 'active' : ''}" data-region="${id}" aria-pressed="${id === current}">${label}</button>`).join('');
+  $$('.chip', box).forEach(c => c.addEventListener('click', () => {
+    onPick(c.dataset.region);
+    $(`${sel} [data-region="${c.dataset.region}"]`)?.focus();
+  }));
+}
+
 function renderLibrary() {
+  renderRegionChips('#library-regions', state.libraryRegion, v => { state.libraryRegion = v; renderLibrary(); });
   const box = $('#library');
   if (!box) return;
   const codexNames = new Set(state.knives.map(k => k.name.toLowerCase()));
@@ -1894,7 +1968,7 @@ function renderLibrary() {
 
   // Filter families/items by the archive search. A family whose title matches
   // keeps all its blades; otherwise only matching blades are shown.
-  const groups = LIBRARY.map(g => {
+  const groups = LIBRARY.filter(g => inRegion(g, state.libraryRegion)).map(g => {
     const groupMatch = !q || [g.title, g.kanji, g.blurb].join(' ').toLowerCase().includes(q);
     const items = groupMatch
       ? g.items
@@ -2148,8 +2222,9 @@ function steelRatingRows(r) {
 function renderSteelGrid() {
   const grid = $('#steel-grid');
   if (!grid) return;
+  renderRegionChips('#steel-regions', state.steelRegion, v => { state.steelRegion = v; renderSteelGrid(); });
   const q = state.steelSearch.trim().toLowerCase();
-  let list = state.steels;
+  let list = state.steels.filter(s => inRegion(s, state.steelRegion));
   if (q) list = list.filter(s => `${s.name} ${s.jp} ${s.type} ${s.summary}`.toLowerCase().includes(q));
 
   if (!list.length) {
@@ -2253,7 +2328,9 @@ function openLibraryModal(id) {
   $('#m-role').textContent = it._family;
   $('#m-trans').textContent = `“${it.jp}” · Greater Codex`;
   $('#m-purpose').textContent = it.note;
-  $('#m-tip').textContent = 'Part of the wider world of Japanese blades — tap through the Greater Codex to discover them all.';
+  $('#m-tip').textContent = it._region === 'western'
+    ? 'From the Western kitchen. Compare it with its Japanese cousins in the Greater Codex.'
+    : 'Part of the wider world of Japanese blades — tap through the Greater Codex to discover them all.';
 
   state.modalId = id;
   state.modalKind = 'library';

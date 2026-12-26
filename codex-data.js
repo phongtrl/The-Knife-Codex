@@ -104,6 +104,87 @@ window.CODEX_DATA = {
       ratings: { edgeRetention: 5, toughness: 1, sharpening: 1, corrosion: 4 },
       bestFor: ['Extreme edge retention', 'Push-cut specialists', 'Careful owners'],
       emoji: '💎'
+    },
+    {
+      id: 'x50crmov15', name: 'X50CrMoV15', jp: '1.4116 · Germany', region: 'western',
+      type: 'Stainless', reactive: false, hrc: '55–58',
+      summary: 'The classic German kitchen steel: soft, very rust-resistant and quick to touch up.',
+      characteristics: 'About half a percent carbon with 15% chromium. It is used at a lower hardness than Japanese steels, so the edge dulls sooner and tends to roll instead of chip. A honing rod brings it back between sharpenings. Found in many German chef\'s knives.',
+      ratings: { edgeRetention: 2, toughness: 3, sharpening: 5, corrosion: 5 },
+      bestFor: ['Busy home kitchens', 'Honing-rod users', 'German chef\'s knives'],
+      emoji: '🛡️'
+    },
+    {
+      id: '14c28n', name: '14C28N', jp: 'Alleima · Sweden', region: 'western',
+      type: 'Stainless', reactive: false, hrc: '55–62',
+      summary: 'A Swedish stainless that is very tough, takes a keen edge and shrugs off rust.',
+      characteristics: 'Developed from razor-blade steel, with nitrogen added for better corrosion resistance. Its fine structure sharpens easily and resists chipping well, while edge life is medium.',
+      ratings: { edgeRetention: 3, toughness: 5, sharpening: 4, corrosion: 5 },
+      bestFor: ['Thin, tough edges', 'Easy sharpening', 'Good value'],
+      emoji: '❄️'
+    },
+    {
+      id: 'aebl', name: 'AEB-L', jp: 'Uddeholm · Sweden', region: 'western',
+      type: 'Stainless', reactive: false, hrc: '60–62',
+      summary: 'A razor-blade steel that became a favourite of kitchen knife makers.',
+      characteristics: 'A simple stainless with a very fine structure. It is among the toughest stainless knife steels and gets very keen without much work. The edge wears faster than on powder steels, but it is quick to restore.',
+      ratings: { edgeRetention: 3, toughness: 5, sharpening: 4, corrosion: 4 },
+      bestFor: ['Custom kitchen knives', 'Very keen edges', 'Frequent sharpeners'],
+      emoji: '🪒'
+    },
+    {
+      id: '440c', name: '440C', jp: 'USA', region: 'western',
+      type: 'Stainless', reactive: false, hrc: '58–60',
+      summary: 'An American classic: hard-wearing stainless from before the powder steels.',
+      characteristics: 'High in both carbon and chromium, which gives good wear resistance and rust resistance. Its larger carbides make it less tough and a little coarser on the stones than the Swedish steels.',
+      ratings: { edgeRetention: 4, toughness: 3, sharpening: 3, corrosion: 5 },
+      bestFor: ['All-round stainless', 'Slicing', 'Classic American knives'],
+      emoji: '🔩'
+    },
+    {
+      id: 'c75', name: 'Carbon 75', jp: 'C75 / XC75 · Europe', region: 'western',
+      type: 'Carbon', reactive: true, hrc: '54–60',
+      summary: 'The simple carbon steel of old French kitchen knives.',
+      characteristics: 'About 0.75% carbon and very little else. It is used fairly soft, so it sharpens in moments and forgives rough use, but it needs touching up often. It turns grey-blue with use and rusts if left wet.',
+      ratings: { edgeRetention: 2, toughness: 4, sharpening: 5, corrosion: 1 },
+      bestFor: ['French carbon knives', 'Beginners at sharpening', 'Patina lovers'],
+      emoji: '🥖'
+    },
+    {
+      id: '52100', name: '52100', jp: '100Cr6 · Bearing steel', region: 'western',
+      type: 'Carbon', reactive: true, hrc: '60–62',
+      summary: 'A ball-bearing steel that makes a tough, fine-edged knife.',
+      characteristics: 'About 1% carbon and 1.5% chromium, made for ball bearings. The fine structure gives excellent toughness and a keen edge that is easy to sharpen. The small amount of chromium does not stop rust.',
+      ratings: { edgeRetention: 3, toughness: 5, sharpening: 5, corrosion: 1 },
+      bestFor: ['Hand-forged chef\'s knives', 'Thin edges', 'Easy upkeep on stones'],
+      emoji: '⚙️'
+    },
+    {
+      id: 's35vn', name: 'CPM S35VN', jp: 'Powder stainless · USA', region: 'western',
+      type: 'Powder stainless', reactive: false, hrc: '58–61',
+      summary: 'A balanced American powder steel with long edge life.',
+      characteristics: 'A powder stainless with vanadium and niobium carbides for wear resistance. It holds an edge well and resists rust, with fair toughness. Diamond or good ceramic stones make sharpening easier.',
+      ratings: { edgeRetention: 4, toughness: 3, sharpening: 2, corrosion: 5 },
+      bestFor: ['Long edge life', 'Premium Western knives', 'Low upkeep'],
+      emoji: '💠'
+    },
+    {
+      id: 'magnacut', name: 'CPM MagnaCut', jp: 'Powder stainless · USA', region: 'western',
+      type: 'Powder stainless', reactive: false, hrc: '60–63',
+      summary: 'A modern stainless with rare balance: tough, long-lasting and very rust-resistant.',
+      characteristics: 'Designed by metallurgist Larrin Thomas and released in 2021. It avoids the large chromium carbides of most stainless steels, so it combines toughness, edge life and very high rust resistance.',
+      ratings: { edgeRetention: 4, toughness: 4, sharpening: 3, corrosion: 5 },
+      bestFor: ['Do-it-all premium knives', 'Wet kitchens', 'Thin, hard edges'],
+      emoji: '🧲'
+    },
+    {
+      id: 'm390', name: 'M390 / 20CV', jp: 'Powder stainless · Austria and USA', region: 'western',
+      type: 'Powder stainless', reactive: false, hrc: '60–62',
+      summary: 'Very long edge life with top rust resistance, but slow to sharpen.',
+      characteristics: 'A highly alloyed powder stainless from Böhler; CPM 20CV is almost the same steel from Crucible. Many hard carbides keep it cutting for a long time, at the cost of toughness and easy sharpening. Use diamond stones.',
+      ratings: { edgeRetention: 5, toughness: 2, sharpening: 2, corrosion: 5 },
+      bestFor: ['Longest stainless edge life', 'Diamond stones', 'Careful cutting'],
+      emoji: '⛰️'
     }
   ],
 
@@ -314,6 +395,14 @@ window.CODEX_DATA = {
   /* ---------- Extra Dojo questions: the Steel category ----------
      `cat:'steel'` lets the categorizer route these to the Steel focus. */
   steelQuiz: [
+    { cat: 'steel', why: 'X50CrMoV15 (1.4116) is used fairly soft, so it dulls sooner but resists rust and is easy to touch up on a honing rod.', scenario: 'Which soft, rust-resistant stainless is found in many German chef\'s knives?', answer: 'X50CrMoV15', options: ['X50CrMoV15', 'VG10', '52100', 'M390 / 20CV'] },
+    { cat: 'steel', why: '52100 was made for ball bearings. It is tough and sharpens easily, but it does rust.', scenario: 'Which carbon steel was first made for ball bearings?', answer: '52100', options: ['52100', '14C28N', '440C', 'Ginsan'] },
+    { cat: 'steel', why: 'AEB-L was developed for razor blades, and its fine structure makes for a tough, very keen edge.', scenario: 'Which Swedish stainless began as a razor-blade steel?', answer: 'AEB-L', options: ['AEB-L', 'HAP40', 'X50CrMoV15', 'M390 / 20CV'] },
+    { cat: 'steel', why: 'MagnaCut avoids large chromium carbides, which gives it both toughness and high rust resistance.', scenario: 'Which modern powder stainless is known for being both tough and very rust-resistant?', answer: 'CPM MagnaCut', options: ['CPM MagnaCut', 'ZDP-189', '52100', 'Aogami Super'] },
+    { cat: 'knife', why: 'A bird\'s beak knife curves down, so it follows the shape of round vegetables.', scenario: 'Which Western knife has a small downward curve for peeling and turning round vegetables?', answer: 'Bird\'s beak knife', options: ['Bird\'s beak knife', 'Fillet knife', 'Cimeter', 'Utility knife'] },
+    { cat: 'knife', why: 'German chef\'s knives have a deep, continuous curve that suits rocking. French ones are straighter until near the tip.', scenario: 'Which chef\'s knife has the deeper curve, made for rocking?', answer: 'German chef\'s knife', options: ['German chef\'s knife', 'French chef\'s knife', 'Both are the same', 'Neither has a curve'] },
+    { cat: 'knife', why: 'A meat cleaver is thick and heavy for bone. The chukabocho looks similar but is thin and made for vegetables.', scenario: 'Which of these is made to chop through bone?', answer: 'Meat cleaver', options: ['Meat cleaver', 'Chukabocho', 'Nakiri', 'Salmon slicer'] },
+    { cat: 'knife', why: 'The handle sits above the blade, so your knuckles don\'t hit the board.', scenario: 'Why does an offset bread knife have a raised handle?', answer: 'To keep your knuckles off the board', options: ['To keep your knuckles off the board', 'To make the blade heavier', 'To cut thicker slices', 'To make it easier to store'] },
     { cat: 'steel', why: 'Shirogami (white) is a very pure carbon steel that sharpens to an exceptionally keen, refined edge.', scenario: 'Which steel is a very pure high-carbon steel prized for taking an extremely keen edge?', answer: 'Shirogami (White steel)', options: ['Shirogami (White steel)', 'VG10', 'Ginsan', 'ZDP-189'] },
     { cat: 'steel', why: 'Aogami (blue) is white steel plus chromium and tungsten, which boosts wear resistance and edge life.', scenario: 'Which family adds chromium and tungsten to carbon steel for longer edge retention?', answer: 'Aogami (Blue steel)', options: ['Aogami (Blue steel)', 'Shirogami (White steel)', 'Ginsan', '440C'] },
     { cat: 'steel', why: 'Ginsan is a stainless steel that sharpens much like white carbon steel — carbon feel without the rust.', scenario: 'You want a carbon-like sharpening feel but without the rust worry. Which steel?', answer: 'Ginsan (Silver #3)', options: ['Ginsan (Silver #3)', 'Shirogami #1', 'Aogami Super', 'Blue #2'] },

@@ -70,3 +70,46 @@ self.addEventListener('message', e => {
     try { await store(req, await fetch(req)); } catch (err) { /* try again next visit */ }
   })));
 });
+
+/* ---------- Daily Dojo reminder ----------
+   reminder.js leaves a small note in its own cache: is the reminder on, and
+   when was the Daily Dojo last done? */
+const REMINDER_URL = new URL('__reminder', self.registration.scope).href;
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+async function remind() {
+  const cache = await caches.open('kc-reminder');
+  const res = await cache.match(REMINDER_URL);
+  if (!res) return;
+  const info = await res.json();
+  const now = new Date();
+  const today = dayKey(now);
+  if (!info.on || info.done === today || info.shown === today) return;
+  if (now.getHours() < 9 || now.getHours() >= 22) return;      // not at night
+  const open = await self.clients.matchAll({ type: 'window' });
+  if (open.some(c => c.visibilityState === 'visible')) return;  // the app shows its own note
+  const y = new Date(now); y.setDate(y.getDate() - 1);
+  const streak = info.done === dayKey(y) ? info.streak : 0;
+  await self.registration.showNotification('Today’s Daily Dojo is waiting', {
+    body: streak ? `Five quick questions keep your ${streak}-day streak.` : 'Five quick questions.',
+    icon: 'assets/shelf-icon-192.png',
+    badge: 'assets/shelf-badge-96.png',
+    tag: 'daily-dojo'
+  });
+  await cache.put(REMINDER_URL, new Response(JSON.stringify({ ...info, shown: today })));
+}
+self.addEventListener('periodicsync', e => {
+  if (e.tag === 'daily-dojo') e.waitUntil(remind());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window' });
+    if (open.length) {
+      await open[0].focus();
+      open[0].postMessage('open-daily');
+    } else {
+      await self.clients.openWindow(self.registration.scope + '#daily');
+    }
+  })());
+});

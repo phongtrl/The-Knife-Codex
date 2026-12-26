@@ -3,6 +3,19 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.9",
+      "date": "2026-12-26",
+      "title": "Western knives, and a daily reminder",
+      "changes": [
+        "34 more knives to discover, 22 of them Western",
+        "Nine Western steels in the Steel Codex, from German stainless to MagnaCut",
+        "Show only Japanese or only Western knives and steels",
+        "A reminder in the app when today’s Daily Dojo isn’t done",
+        "Turn on a phone notification under Daily Dojo (installed app on Android)",
+        "Eight new Dojo questions"
+      ]
+    },
+    {
       "version": "1.8.2",
       "date": "2026-12-26",
       "title": "A tidier Home page",

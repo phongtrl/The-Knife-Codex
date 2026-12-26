@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "1.9.3",
+      "date": "2026-12-26",
+      "title": "Tabs on every page",
+      "changes": [
+        "Dojo, Learn and Profile now have tabs at the top, like the Codex",
+        "The Daily Dojo runs in its own tab and shows whether today is done",
+        "Ranks moved in under Profile"
+      ]
+    },
+    {
       "version": "1.9.2",
       "date": "2026-12-26",
       "title": "Swipe to learn faster",

@@ -2318,23 +2318,23 @@ body.gated .intro-gate { background: var(--paper); }
 @media (max-width: 720px) { .nudge { bottom: calc(5.2rem + env(safe-area-inset-bottom)); } }
 
 /* ---------- Codex sections ---------- */
-.codex-tabs {
+.page-tabs {
   position: sticky; top: var(--topbar-h, 64px); z-index: 50;
   background: var(--paper); border-bottom: 1px solid var(--line);
 }
-.codex-tabs-in { display: flex; }
-.codex-tab {
+.page-tabs-in { display: flex; }
+.page-tab {
   flex: 1 1 auto; min-height: 56px; padding: 0.55rem 0.2rem 0.5rem;
   border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
   font-family: var(--font-round); font-weight: 700; font-size: 0.88rem; line-height: 1.25;
   color: var(--ink-soft); white-space: nowrap;
 }
-.codex-tab small { display: block; min-height: 1.25em; font-family: var(--font); font-weight: 400; font-size: 0.74rem; }
-.codex-tab:hover { color: var(--ink); }
-.codex-tab.is-active { color: var(--ink); border-bottom-color: var(--clay); }
-.codex-tab:focus-visible { outline: 2px solid var(--sage); outline-offset: -3px; border-radius: 8px; }
-@media (min-width: 721px) { .codex-tab { font-size: 1rem; } .codex-tab small { font-size: 0.82rem; } }
-@media (max-width: 350px) { .codex-tab { font-size: 0.8rem; } .codex-tab small { font-size: 0.7rem; } }
+.page-tab small { display: block; min-height: 1.25em; font-family: var(--font); font-weight: 400; font-size: 0.74rem; }
+.page-tab:hover { color: var(--ink); }
+.page-tab.is-active { color: var(--ink); border-bottom-color: var(--clay); }
+.page-tab:focus-visible { outline: 2px solid var(--sage); outline-offset: -3px; border-radius: 8px; }
+@media (min-width: 721px) { .page-tab { font-size: 1rem; } .page-tab small { font-size: 0.82rem; } }
+@media (max-width: 350px) { .page-tab { font-size: 0.8rem; } .page-tab small { font-size: 0.7rem; } }
 
 /* ---------- Next / previous in the detail window ---------- */
 .modal { overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; }
@@ -2364,3 +2364,13 @@ body.gated .intro-gate { background: var(--paper); }
 .toast-zone, .ach-zone { pointer-events: none; }
 body:has(#modal-back.open) .toast-zone { bottom: auto; top: 0.5rem; width: calc(100% - 1.5rem); }
 body:has(#modal-back.open) .toast { max-width: 100%; padding-block: 0.4rem; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Dojo tabs ---------- */
+#dojo, #daily-section { scroll-margin-top: calc(var(--topbar-h, 64px) + 58px); }
+#quiz-stage { scroll-margin-top: calc(var(--topbar-h, 64px) + 70px); }
+/* After a daily run the result comes first, today's streak below it. */
+#view-dojo.is-daily-run:not([hidden]) { display: flex; flex-direction: column; }
+#view-dojo.is-daily-run .page-tabs { order: -2; }
+#view-dojo.is-daily-run #dojo { order: -1; }
+#view-dojo.is-daily-run > .section { width: min(1120px, 92vw); }
+#view-dojo.is-daily-run #daily-section .section-head { display: none; }

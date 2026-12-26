@@ -469,9 +469,7 @@ function updateHud() {
   $('#hud-xp').textContent = state.xp;
   $('#hud-collected').textContent = discoveredKnives();
   $('#hud-total').textContent = totalKnives();
-  $('#tab-n-codex').textContent = `${state.collected.size} of ${state.knives.length}`;
-  $('#tab-n-library').textContent = `${state.libDiscovered.size} of ${Object.keys(state.libById).length}`;
-  $('#tab-n-steel').textContent = `${state.steelsRead.size} of ${state.steels.length}`;
+  updateTabNotes();
   $('#hud-rank').innerHTML = `${rank.emoji}<span class="rank-badge-name"> ${rank.name}</span>`;
   $('#hud-rank').setAttribute('aria-label', `Rank: ${rank.name}. View your profile`);
 
@@ -481,6 +479,18 @@ function updateHud() {
     pct = Math.min(100, Math.round(((state.xp - rank.min) / span) * 100));
   }
   $('#hud-xp-fill').style.width = pct + '%';
+}
+
+/* The small line under each tab. */
+function updateTabNotes() {
+  $('#tab-n-codex').textContent = `${state.collected.size} of ${state.knives.length}`;
+  $('#tab-n-library').textContent = `${state.libDiscovered.size} of ${Object.keys(state.libById).length}`;
+  $('#tab-n-steel').textContent = `${state.steelsRead.size} of ${state.steels.length}`;
+  $('#tab-n-daily').textContent = state.daily.done && state.daily.date === todayKey() ? 'Done today ✓' : 'Not done yet';
+  $('#tab-n-profile').textContent = `${state.xp} XP`;
+  $('#tab-n-ach').textContent = `${state.achievements.size} of ${(CD.achievements || []).length}`;
+  const owned = ownedKnives();
+  $('#tab-n-roll').textContent = `${owned} ${owned === 1 ? 'knife' : 'knives'}`;
 }
 
 /* ---------- Profile view ---------- */
@@ -1539,6 +1549,7 @@ function startQuiz() {
   state.curStreak = 0;
   state.quizActive = true;
   state.quizIsDaily = false;
+  showTab('dojo');
   renderQuestion();
   $('#dojo').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -1611,6 +1622,7 @@ function startDaily() {
   state.curStreak = 0;
   state.quizActive = true;
   state.quizIsDaily = true;
+  showTab('daily-section');
   renderQuestion();
   $('#dojo').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -1684,7 +1696,7 @@ function wireQuizTaps() {
     nextQuestion();
     // Bring the new question into view if the explanation had pushed it up.
     const stage = $('#quiz-stage');
-    if (stage.getBoundingClientRect().top < $('.topbar').offsetHeight) stage.scrollIntoView({ block: 'start' });
+    if (stage.getBoundingClientRect().top < $('#view-dojo .page-tabs').getBoundingClientRect().bottom) stage.scrollIntoView({ block: 'start' });
   });
 }
 
@@ -1810,7 +1822,12 @@ function finishQuiz() {
       </div>
     </div>`;
   $('#quiz-restart').addEventListener('click', startQuiz);
-  $('#quiz-change').addEventListener('click', renderDojoIntro);
+  $('#quiz-change').addEventListener('click', () => {
+    state.quizIsDaily = false;
+    showTab('dojo');
+    renderDojoIntro();
+  });
+  layoutDojo();
 
   renderDaily();
   renderDashboard();
@@ -2194,10 +2211,20 @@ function renderLibrary() {
 const VIEWS = ['home', 'codex', 'dojo', 'learn', 'profile'];
 
 /* Switch the active top-level view and lazily (re)render its dynamic content. */
-/* The Codex shows one section at a time, picked with the tabs at its top. */
-const CODEX_TABS = ['codex', 'library-section', 'steel-section', 'compare'];
-function showCodexTab(id) {
-  CODEX_TABS.forEach(t => {
+/* Every page but Home shows one section at a time, picked with the tabs at its
+   top. A tab is named after the section it opens; a page can add sections. */
+const PAGE_TABS = {
+  codex: ['codex', 'library-section', 'steel-section', 'compare'],
+  dojo: ['daily-section', 'dojo'],
+  learn: ['wizard-section', 'fixit-section', 'anatomy-section', 'vs-section'],
+  profile: ['profile-section', 'leaderboard-section', 'achievements-section', 'roll-section']
+};
+const pageOf = id => Object.keys(PAGE_TABS).find(p => PAGE_TABS[p].includes(id));
+const activeTab = page => PAGE_TABS[page].find(t => document.getElementById(`tab-${t}`).classList.contains('is-active'));
+
+function showTab(id) {
+  const page = pageOf(id);
+  PAGE_TABS[page].forEach(t => {
     const on = t === id;
     document.getElementById(t).hidden = !on;
     const tab = document.getElementById(`tab-${t}`);
@@ -2205,27 +2232,65 @@ function showCodexTab(id) {
     tab.setAttribute('aria-selected', String(on));
     tab.tabIndex = on ? 0 : -1;
   });
+  if (page === 'profile') $('#ranks-section').hidden = id !== 'profile-section';
+  if (page === 'dojo') layoutDojo();
 }
-function openCodex(id) {
-  showCodexTab(id);
-  switchView('codex');
+
+/* Daily Dojo and Training share one quiz box. A daily run, and its result, is
+   shown under the Daily Dojo tab. */
+const dailyRunning = () => state.quizIsDaily && state.quizActive;
+function layoutDojo() {
+  const daily = activeTab('dojo') === 'daily-section';
+  const run = daily && state.quizIsDaily;
+  $('#dojo').hidden = daily && !run;
+  $('#daily-section').hidden = !daily || dailyRunning();
+  $('#view-dojo').classList.toggle('is-daily-run', run);
+  $('#dojo-title').textContent = run ? 'Daily Dojo' : 'The Dojo';
+  $('#dojo-sub').hidden = run;
 }
-function wireCodexTabs() {
-  const pick = id => {
-    showCodexTab(id);
+/* Put the quiz box back to Training once a daily result has been seen. */
+function clearDailyResult() {
+  if (!state.quizIsDaily || state.quizActive) return;
+  state.quizIsDaily = false;
+  renderDojoIntro();
+  layoutDojo();
+}
+
+/* Open a page on one of its sections. */
+function openTab(id) {
+  // Don't hide a daily run that is under way.
+  if (!(id === 'dojo' && dailyRunning())) showTab(id);
+  switchView(pageOf(id));
+}
+
+function wirePageTabs() {
+  const pick = async id => {
+    if (id === 'dojo' && dailyRunning()) {
+      const leave = await confirmDialog({
+        emoji: '🥢', title: 'Leave the Daily Dojo?',
+        message: 'You will start again from the first question.',
+        confirmText: 'Leave', cancelText: 'Keep going'
+      });
+      if (!leave) return false;
+      state.quizActive = false;
+    }
+    if (pageOf(id) === 'dojo') clearDailyResult();
+    showTab(id);
     window.scrollTo({ top: 0, behavior: 'instant' });
+    return true;
   };
-  $$('.codex-tab').forEach((tab, i, all) => {
+  $$('.page-tabs').forEach(bar => $$('.page-tab', bar).forEach((tab, i, all) => {
     tab.addEventListener('click', () => pick(tab.dataset.tab));
-    tab.addEventListener('keydown', e => {
+    tab.addEventListener('keydown', async e => {
       const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       const next = all[(to + all.length) % all.length];
-      pick(next.dataset.tab);
-      next.focus({ preventScroll: true });
+      if (await pick(next.dataset.tab)) next.focus({ preventScroll: true });
     });
-  });
+  }));
+  document.addEventListener('codex:saved', updateTabNotes);
+  updateTabNotes();
   // The tabs stick right below the top bar, whatever its height.
   const bar = $('.topbar');
   const fit = () => document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
@@ -2251,7 +2316,7 @@ function switchView(name) {
 
   if (name === 'home') renderDashboard();
   if (name === 'codex') renderSteelGrid();
-  if (name === 'dojo') renderDaily();
+  if (name === 'dojo') { clearDailyResult(); renderDaily(); }
   if (name === 'learn') { renderWizard(); renderFixit(); renderAnatomy(); renderVs(); }
   if (name === 'profile') { renderProfile(); loadLeaderboard(); }
 
@@ -3107,7 +3172,8 @@ function renderAnatomy() {
     showAnatomy(el.dataset.part);
     // On phones the list sits below the drawing: bring the drawing back into view.
     const top = $('.an-tabs', box).getBoundingClientRect().top;
-    if (top < 70) window.scrollBy({ top: top - 90, behavior: 'smooth' });
+    const free = $('#view-learn .page-tabs').getBoundingClientRect().bottom;
+    if (top < free) window.scrollBy({ top: top - free - 16, behavior: 'smooth' });
   }));
   const step = d => {
     const n = ANATOMY_ORDER.length;
@@ -3210,10 +3276,10 @@ function renderVsBody() {
 function continueRecommendation() {
   const today = todayKey();
   if (!(state.daily.done && state.daily.date === today)) {
-    return { title: 'Today’s Daily Dojo', label: 'Five quick questions.', cta: 'Start', action: () => switchView('dojo') };
+    return { title: 'Today’s Daily Dojo', label: 'Five quick questions.', cta: 'Start', action: () => openTab('daily-section') };
   }
   if (state.collected.size < state.knives.length) {
-    return { title: 'Fill your rack', label: 'Discover the rest of the ten essential knives.', cta: 'Open Codex', action: () => openCodex('codex') };
+    return { title: 'Fill your rack', label: 'Discover the rest of the ten essential knives.', cta: 'Open Codex', action: () => openTab('codex') };
   }
   const left = totalKnives() - discoveredKnives();
   if (left > 0) {
@@ -3221,7 +3287,7 @@ function continueRecommendation() {
       title: 'Explore the Greater Codex',
       label: `${left} ${left === 1 ? 'knife' : 'knives'} left to discover.`,
       cta: 'Explore',
-      action: () => { openCodex('library-section'); }
+      action: () => { openTab('library-section'); }
     };
   }
   if (state.steelsRead.size < state.steels.length) {
@@ -3229,10 +3295,10 @@ function continueRecommendation() {
       title: 'Study the steels',
       label: 'Learn what the blades are made of.',
       cta: 'Steel Codex',
-      action: () => { openCodex('steel-section'); }
+      action: () => { openTab('steel-section'); }
     };
   }
-  return { title: 'Keep practising', label: 'Today’s questions are done. The Dojo is always open.', cta: 'Enter Dojo', action: () => switchView('dojo') };
+  return { title: 'Keep practising', label: 'Today’s questions are done. The Dojo is always open.', cta: 'Enter Dojo', action: () => openTab('dojo') };
 }
 
 function renderDashboard() {
@@ -3374,7 +3440,7 @@ async function init() {
   $('#modal-back').addEventListener('click', e => {
     if (e.target === $('#modal-back')) closeModal();
   });
-  $('#hud-rank').addEventListener('click', () => switchView('profile'));
+  $('#hud-rank').addEventListener('click', () => openTab('profile-section'));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeModal();
   });
@@ -3384,11 +3450,11 @@ async function init() {
   $('#account-pop').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => toggleAccountPop(false));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleAccountPop(false); });
-  wireCodexTabs();
+  wirePageTabs();
   wireModalSteps();
   wireQuizTaps();
   $('#cta-explore').addEventListener('click', () => switchView('codex'));
-  $('#cta-dojo').addEventListener('click', () => switchView('dojo'));
+  $('#cta-dojo').addEventListener('click', () => openTab('dojo'));
 
   wireDialogs();
   wireCardKeys();

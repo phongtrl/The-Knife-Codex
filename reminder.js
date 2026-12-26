@@ -38,7 +38,7 @@
   }
   function openDaily() {
     $('#nudge').hidden = true;
-    switchView('dojo');
+    openTab('daily-section');
   }
 
   /* ---------- Phone notification ---------- */

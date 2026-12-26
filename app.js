@@ -467,6 +467,9 @@ function updateHud() {
   $('#hud-xp').textContent = state.xp;
   $('#hud-collected').textContent = discoveredKnives();
   $('#hud-total').textContent = totalKnives();
+  $('#tab-n-codex').textContent = `${state.collected.size} of ${state.knives.length}`;
+  $('#tab-n-library').textContent = `${state.libDiscovered.size} of ${Object.keys(state.libById).length}`;
+  $('#tab-n-steel').textContent = `${state.steelsRead.size} of ${state.steels.length}`;
   $('#hud-rank').innerHTML = `${rank.emoji}<span class="rank-badge-name"> ${rank.name}</span>`;
   $('#hud-rank').setAttribute('aria-label', `Rank: ${rank.name}. View your profile`);
 
@@ -2055,6 +2058,45 @@ function renderLibrary() {
 const VIEWS = ['home', 'codex', 'dojo', 'learn', 'profile'];
 
 /* Switch the active top-level view and lazily (re)render its dynamic content. */
+/* The Codex shows one section at a time, picked with the tabs at its top. */
+const CODEX_TABS = ['codex', 'library-section', 'steel-section', 'compare'];
+function showCodexTab(id) {
+  CODEX_TABS.forEach(t => {
+    const on = t === id;
+    document.getElementById(t).hidden = !on;
+    const tab = document.getElementById(`tab-${t}`);
+    tab.classList.toggle('is-active', on);
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+  });
+}
+function openCodex(id) {
+  showCodexTab(id);
+  switchView('codex');
+}
+function wireCodexTabs() {
+  const pick = id => {
+    showCodexTab(id);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  $$('.codex-tab').forEach((tab, i, all) => {
+    tab.addEventListener('click', () => pick(tab.dataset.tab));
+    tab.addEventListener('keydown', e => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = all[(to + all.length) % all.length];
+      pick(next.dataset.tab);
+      next.focus({ preventScroll: true });
+    });
+  });
+  // The tabs stick right below the top bar, whatever its height.
+  const bar = $('.topbar');
+  const fit = () => document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+  fit();
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(bar);
+}
+
 function switchView(name) {
   if (!VIEWS.includes(name)) name = 'home';
   state.view = name;
@@ -3032,7 +3074,7 @@ function continueRecommendation() {
     return { title: 'Today’s Daily Dojo', label: 'Five quick questions.', cta: 'Start', action: () => switchView('dojo') };
   }
   if (state.collected.size < state.knives.length) {
-    return { title: 'Fill your rack', label: 'Discover the rest of the ten essential knives.', cta: 'Open Codex', action: () => switchView('codex') };
+    return { title: 'Fill your rack', label: 'Discover the rest of the ten essential knives.', cta: 'Open Codex', action: () => openCodex('codex') };
   }
   const left = totalKnives() - discoveredKnives();
   if (left > 0) {
@@ -3040,7 +3082,7 @@ function continueRecommendation() {
       title: 'Explore the Greater Codex',
       label: `${left} ${left === 1 ? 'knife' : 'knives'} left to discover.`,
       cta: 'Explore',
-      action: () => { switchView('codex'); setTimeout(() => $('#library-section')?.scrollIntoView({ behavior: 'smooth' }), 120); }
+      action: () => { openCodex('library-section'); }
     };
   }
   if (state.steelsRead.size < state.steels.length) {
@@ -3048,7 +3090,7 @@ function continueRecommendation() {
       title: 'Study the steels',
       label: 'Learn what the blades are made of.',
       cta: 'Steel Codex',
-      action: () => { switchView('codex'); setTimeout(() => $('#steel-section')?.scrollIntoView({ behavior: 'smooth' }), 120); }
+      action: () => { openCodex('steel-section'); }
     };
   }
   return { title: 'Keep practising', label: 'Today’s questions are done. The Dojo is always open.', cta: 'Enter Dojo', action: () => switchView('dojo') };
@@ -3203,6 +3245,7 @@ async function init() {
   $('#account-pop').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => toggleAccountPop(false));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleAccountPop(false); });
+  wireCodexTabs();
   $('#cta-explore').addEventListener('click', () => switchView('codex'));
   $('#cta-dojo').addEventListener('click', () => switchView('dojo'));
 

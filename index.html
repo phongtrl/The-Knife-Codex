@@ -159,8 +159,19 @@
   <!-- ===== CODEX VIEW ===== -->
   <section class="view" id="view-codex" data-view="codex" hidden>
 
+  <!-- ===== Codex sections: one at a time ===== -->
+  <div class="codex-tabs" id="codex-tabs">
+    <div class="codex-tabs-in wrap" role="tablist" aria-label="Codex sections">
+      <button type="button" class="codex-tab is-active" role="tab" id="tab-codex" data-tab="codex" aria-controls="codex" aria-selected="true">Essentials<small id="tab-n-codex"></small></button>
+      <button type="button" class="codex-tab" role="tab" id="tab-library-section" data-tab="library-section" aria-controls="library-section" aria-selected="false" tabindex="-1">More knives<small id="tab-n-library"></small></button>
+      <button type="button" class="codex-tab" role="tab" id="tab-steel-section" data-tab="steel-section" aria-controls="steel-section" aria-selected="false" tabindex="-1">Steels<small id="tab-n-steel"></small></button>
+      <button type="button" class="codex-tab" role="tab" id="tab-compare" data-tab="compare" aria-controls="compare" aria-selected="false" tabindex="-1">Compare<small>Side by side</small></button>
+    </div>
+  </div>
+
+
   <!-- ===== Codex / Collection ===== -->
-  <section class="section wrap" id="codex">
+  <section class="section wrap" id="codex" role="tabpanel" aria-labelledby="tab-codex">
     <div class="section-head">
       <div>
         <h3>The Knife Codex</h3>
@@ -178,7 +189,7 @@
   </section>
 
   <!-- ===== Library / The full family ===== -->
-  <section class="section wrap" id="library-section">
+  <section class="section wrap" id="library-section" role="tabpanel" aria-labelledby="tab-library-section" hidden>
     <div class="section-head">
       <div>
         <h3>The Greater Codex</h3>
@@ -195,7 +206,7 @@
   </section>
 
   <!-- ===== Steel Codex ===== -->
-  <section class="section wrap" id="steel-section">
+  <section class="section wrap" id="steel-section" role="tabpanel" aria-labelledby="tab-steel-section" hidden>
     <div class="section-head">
       <div>
         <h3>The Steel Codex</h3>
@@ -212,7 +223,7 @@
   </section>
 
   <!-- ===== Compare ===== -->
-  <section class="section wrap" id="compare">
+  <section class="section wrap" id="compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
     <div class="section-head">
       <div>
         <h3>Knives, Side-By-Side</h3>

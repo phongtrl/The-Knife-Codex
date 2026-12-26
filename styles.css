@@ -2316,3 +2316,22 @@ body.gated .intro-gate { background: var(--paper); }
 .nudge-x:focus-visible, .switch:focus-visible, .chip:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
 #library-regions, #steel-regions { margin-bottom: 1.2rem; }
 @media (max-width: 720px) { .nudge { bottom: calc(5.2rem + env(safe-area-inset-bottom)); } }
+
+/* ---------- Codex sections ---------- */
+.codex-tabs {
+  position: sticky; top: var(--topbar-h, 64px); z-index: 50;
+  background: var(--paper); border-bottom: 1px solid var(--line);
+}
+.codex-tabs-in { display: flex; }
+.codex-tab {
+  flex: 1 1 auto; min-height: 56px; padding: 0.55rem 0.2rem 0.5rem;
+  border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
+  font-family: var(--font-round); font-weight: 700; font-size: 0.88rem; line-height: 1.25;
+  color: var(--ink-soft); white-space: nowrap;
+}
+.codex-tab small { display: block; min-height: 1.25em; font-family: var(--font); font-weight: 400; font-size: 0.74rem; }
+.codex-tab:hover { color: var(--ink); }
+.codex-tab.is-active { color: var(--ink); border-bottom-color: var(--clay); }
+.codex-tab:focus-visible { outline: 2px solid var(--sage); outline-offset: -3px; border-radius: 8px; }
+@media (min-width: 721px) { .codex-tab { font-size: 1rem; } .codex-tab small { font-size: 0.82rem; } }
+@media (max-width: 350px) { .codex-tab { font-size: 0.8rem; } .codex-tab small { font-size: 0.7rem; } }

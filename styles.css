@@ -2374,3 +2374,27 @@ body:has(#modal-back.open) .toast { max-width: 100%; padding-block: 0.4rem; font
 #view-dojo.is-daily-run #dojo { order: -1; }
 #view-dojo.is-daily-run > .section { width: min(1120px, 92vw); }
 #view-dojo.is-daily-run #daily-section .section-head { display: none; }
+
+/* ---------- Drawings of the Greater Codex ---------- */
+.ka-line { stroke-width: var(--ks, 1.6); }
+.ka-black { fill: #2f2c29; }
+.ka-bolster { fill: #a3a19b; }
+.ka-rivet { stroke: #d9d6cf; stroke-width: 5.5; stroke-linecap: round; fill: none; }
+.ka-hole { fill: var(--card); stroke: #45423c; stroke-width: var(--ks, 1.2); }
+.ka-gran { fill: #d3d2cc; }
+.lib-art { display: flex; align-items: center; height: 74px; margin-bottom: 0.7rem; }
+.lib-art .knife-art { width: 100%; height: auto; max-height: 74px; }
+.no-art { font-size: 2.4rem; line-height: 1.2; color: var(--line); font-weight: 700; }
+.modal-hero .m-emoji .knife-art { max-height: 170px; }
+.size-list { display: grid; gap: 0.15rem; }
+.size-row {
+  display: block; width: 100%; padding: 0.55rem 0.7rem; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+}
+.size-row .knife-art { display: block; width: 100%; height: auto; }
+.size-row span { display: block; margin-top: 0.3rem; font-size: 0.8rem; color: var(--ink-soft); }
+.size-row b { color: var(--ink); font-size: 0.88rem; }
+.size-row:hover { background: var(--paper); }
+.size-row.is-this { background: var(--paper); border-color: var(--line); cursor: default; }
+.size-row:focus-visible { outline: 2px solid var(--sage); outline-offset: -2px; }
+.no-art-note { margin-left: 0.6rem; font-size: 0.8rem; color: var(--ink-soft); }

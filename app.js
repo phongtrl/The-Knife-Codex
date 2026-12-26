@@ -1241,6 +1241,7 @@ function setKnifeOnly(visible) {
    of them; call this first in every open* function to restore a clean slate. */
 function showAllBlocks() {
   $$('#modal-back .modal-body > .detail-block').forEach(b => { b.style.display = ''; });
+  renderSizes(null);
 }
 
 /* A chip linking to a related knife. Undiscovered specialists stay hidden as
@@ -1269,6 +1270,7 @@ function openModal(id) {
   $('#m-specs-title').textContent = 'Specs';
 
   $('#m-emoji').innerHTML = knifeArt(k.id);
+  renderSizes(k.id);
   $('#m-name').innerHTML = `${k.name} <span class="kanji">${k.kanji}</span>`;
   $('#m-role').textContent = k.role;
   $('#m-trans').textContent = `“${k.translation}” · ${RARITY_LABEL[k.rarity]}`;
@@ -1894,8 +1896,8 @@ const LIBRARY = [
     items: [
       { name: 'Nakiri', kanji: '菜切', jp: 'Vegetable Cutter', note: 'A straight, rectangular double-bevel blade that drops clean through vegetables in a single push.' },
       { name: 'Usuba', kanji: '薄刃', jp: 'Thin Blade', note: 'The professional\'s single-bevel vegetable knife, prized for paper-thin katsuramuki peeling.' },
-      { name: 'Kamagata Usuba', kanji: '鎌形薄刃', jp: 'Sickle-Shaped Thin Blade', note: 'The Kansai-region usuba, its pointed sickle tip adding fine detail work to the flat edge.' },
-      { name: 'Mukimono', kanji: '剥き物', jp: 'Decorative Peeling', note: 'A slender knife made for carving elaborate vegetable garnishes and edible decorations.' },
+      { name: 'Kamagata Usuba', kanji: '鎌形薄刃', jp: 'Sickle-Shaped Thin Blade', note: 'The Kansai-region usuba. Its spine curves down to the edge like a sickle, giving the flat blade a tip for finer work.' },
+      { name: 'Mukimono', kanji: '剥き物', jp: 'Decorative Peeling', note: 'A small cousin of the usuba with a sharply angled point, made for carving vegetable garnishes and decorations.' },
       { name: 'Kawamuki', kanji: '皮剥き', jp: 'Peeling', note: 'A small, nimble blade dedicated to peeling the skin from fruit and vegetables.' },
       { name: 'Negikiri', kanji: '葱切', jp: 'Scallion Cutter', note: 'A specialist for shaving green onions and leeks into fine, feathery strands.' },
       { name: 'Suikakiri', kanji: '西瓜切', jp: 'Watermelon Cutter', note: 'A long, thin rectangular blade, like a stretched nakiri, that crosses a whole watermelon in one cut.' }
@@ -1904,7 +1906,7 @@ const LIBRARY = [
   {
     title: 'Small & Utility',
     kanji: '小型',
-    emoji: '🍓',
+    emoji: '🔪',
     blurb: 'Nimble, short blades for in-hand work and jobs too fine for a full-size knife.',
     items: [
       { name: 'Petty', kanji: 'ペティ', jp: 'Petite', note: 'The nimble sidekick for peeling, trimming and detail too fine for a full-size blade.' },
@@ -1956,14 +1958,14 @@ const LIBRARY = [
       { name: 'Oroshi Hocho', kanji: '卸包丁', jp: 'Filleting Knife', note: 'A giant single-stroke slicer for filleting very large fish.' },
       { name: 'Hancho Hocho', kanji: '半丁包丁', jp: 'Half-Length Knife', note: 'A long tuna knife, shorter than the oroshi, for sectioning big fish.' },
       { name: 'Unagisaki', kanji: '鰻裂き', jp: 'Eel Splitter', note: 'A specialist for splitting and boning slippery eel — with a distinct style for each region.' },
-      { name: 'Edo Unagisaki', kanji: '江戸鰻裂き', jp: 'Tokyo Eel Splitter', note: 'The Tokyo style: a squared, dagger-like point.' },
-      { name: 'Osaka Unagisaki', kanji: '大阪鰻裂き', jp: 'Osaka Eel Splitter', note: 'The Kansai style, with a sickle-shaped blade.' },
-      { name: 'Kyoto Unagisaki', kanji: '京都鰻裂き', jp: 'Kyoto Eel Splitter', note: 'The Kyoto style, slender with a fine point.' },
-      { name: 'Nagoya Unagisaki', kanji: '名古屋鰻裂き', jp: 'Nagoya Eel Splitter', note: 'The Nagoya style, compact and broad.' },
+      { name: 'Edo Unagisaki', kanji: '江戸鰻裂き', jp: 'Tokyo Eel Splitter', note: 'The Tokyo style: a long straight blade cut off at an angle, with the sharp point up at the spine.' },
+      { name: 'Osaka Unagisaki', kanji: '大阪鰻裂き', jp: 'Osaka Eel Splitter', note: 'The Osaka style: one straight bar of steel with an angled tip and no separate handle.' },
+      { name: 'Kyoto Unagisaki', kanji: '京都鰻裂き', jp: 'Kyoto Eel Splitter', note: 'The Kyoto style: short, tall and heavy, more like a tiny cleaver than an eel knife.' },
+      { name: 'Nagoya Unagisaki', kanji: '名古屋鰻裂き', jp: 'Nagoya Eel Splitter', note: 'The Nagoya style: a short, narrow blade with a squared-off end.' },
       { name: 'Hamo-kiri', kanji: '鱧切', jp: 'Pike-Conger Cutter', note: 'A heavy, square blade for honekiri — scoring the many fine bones of pike conger.' },
       { name: 'Katsuo Hocho', kanji: '鰹包丁', jp: 'Bonito Knife', note: 'Shaped for cleanly slicing skipjack tuna and bonito.' },
       { name: 'Kujira Hocho', kanji: '鯨包丁', jp: 'Whale Knife', note: 'A historic long blade once used to portion whale meat.' },
-      { name: 'Sakekiri', kanji: '鮭切', jp: 'Salmon Cutter', note: 'A long knife tuned for slicing whole salmon.' },
+      { name: 'Sakekiri', kanji: '鮭切', jp: 'Salmon Cutter', note: 'A wide but thin blade, shaped much like a deba, for cutting up whole salmon.' },
       { name: 'Kaniwari', kanji: '蟹割', jp: 'Crab Splitter', note: 'A sturdy tool for cracking and splitting crab shells.' },
       { name: 'Dojosaki', kanji: 'どじょう裂', jp: 'Loach Splitter', note: 'A small, thin cousin of the Tokyo eel knife for opening loach and conger eel. Also called anagosaki.' },
       { name: 'Ikasaki', kanji: 'イカサキ', jp: 'Squid Splitter', note: 'A small knife with a rounded spine for opening and cleaning squid.' },
@@ -2108,6 +2110,40 @@ function renderRegionChips(sel, current, onPick) {
   }));
 }
 
+/* The drawing of a knife, or its kanji where there is no drawing yet. */
+function libArt(id, cls = '', inSet = false) {
+  const art = anyKnifeArt(id, cls, inSet);
+  if (art) return inSet ? `<span class="lib-art">${art}</span>` : art;
+  const it = state.libById[id];
+  return `<span class="${inSet ? 'lib-art ' : ''}no-art" aria-hidden="true">${cls === 'unknown' || !it || !it.kanji ? '刃' : it.kanji[0]}</span>${inSet ? '' : '<span class="no-art-note">No drawing yet</span>'}`;
+}
+
+/* The knives of one family drawn to the same scale, in the detail window. */
+function renderSizes(id) {
+  const block = $('#block-sizes');
+  const set = id && artSet(id);
+  const members = set ? setMembers(set).sort((a, b) => artLength(b) - artLength(a)) : [];
+  block.style.display = members.length > 1 ? '' : 'none';
+  if (members.length < 2) return;
+  $('#m-sizes').innerHTML = members.map(m => {
+    const featured = !!state.byId[m];
+    const it = featured ? state.byId[m] : state.libById[m];
+    if (!it) return '';
+    const found = featured ? state.collected.has(m) : state.libDiscovered.has(m);
+    return `
+      <button type="button" class="size-row${m === id ? ' is-this' : ''}" data-id="${m}"${m === id ? ' aria-current="true"' : ''}>
+        ${anyKnifeArt(m, found || m === id ? '' : 'unknown', true)}
+        <span><b>${found || m === id ? it.name : 'Undiscovered'}</b> ${m === 'lib-osaka-unagisaki' ? '' : `${artLength(m)} mm blade`}</span>
+      </button>`;
+  }).join('');
+  $$('#m-sizes .size-row').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.id === state.modalId) return;
+    if (state.byId[b.dataset.id]) openModal(b.dataset.id);
+    else openLibraryModal(b.dataset.id);
+    $('#modal-back .modal').scrollTop = 0;
+  }));
+}
+
 function renderLibrary() {
   renderRegionChips('#library-regions', state.libraryRegion, v => { state.libraryRegion = v; renderLibrary(); });
   const box = $('#library');
@@ -2147,6 +2183,7 @@ function renderLibrary() {
         // Undiscovered — mirror the locked cards of the Knife Codex.
         return `
         <button type="button" class="lib-item locked" data-lib-id="${it._id}" data-featured="${it._featuredId ? '1' : ''}" title="Undiscovered — tap to reveal">
+          ${libArt(it._id, 'unknown', true)}
           <div class="lib-item-head">
             <span class="lib-name lib-locked-name">Undiscovered <span class="lib-kanji">秘</span></span>
             <span class="lib-badge lib-lock">🔒</span>
@@ -2158,6 +2195,7 @@ function renderLibrary() {
 
       return `
         <button type="button" class="lib-item found${inCodex ? ' in-codex' : ''}" data-lib-id="${it._id}" data-featured="${it._featuredId ? '1' : ''}">
+          ${libArt(it._id, '', true)}
           <div class="lib-item-head">
             <span class="lib-name">${it.name} <span class="lib-kanji">${it.kanji}</span></span>
             ${inCodex ? '<span class="lib-badge">★ In the Codex</span>'
@@ -2569,7 +2607,8 @@ function openLibraryModal(id) {
     if (block) block.style.display = 'none';
   });
 
-  $('#m-emoji').textContent = it._emoji;
+  $('#m-emoji').innerHTML = libArt(id);
+  renderSizes(id);
   $('#m-name').innerHTML = `${escapeHtml(it.name)} <span class="kanji">${escapeHtml(it.kanji)}</span>`;
   $('#m-role').textContent = it._family;
   $('#m-trans').textContent = `“${it.jp}” · Greater Codex`;
@@ -3358,7 +3397,7 @@ function renderDashboard() {
       <button type="button" class="dash-card dash-recent" id="dash-recent">
         <span class="dash-mlabel">${recent ? 'Latest find' : 'Start discovering'}</span>
         <span class="dash-recent-name">${recent ? escapeHtml(recent.name) : 'Your first knife'}</span>
-        ${recentKnife ? knifeArt(recentKnife.id) : (recent ? `<span class="dash-recent-em">${escapeHtml(recent.emoji)}</span>` : knifeArt('gyuto', 'unknown'))}
+        ${recentKnife ? knifeArt(recentKnife.id) : (recent ? (recentLib ? libArt(recentLib) : '') : knifeArt('gyuto', 'unknown'))}
       </button>
     </div>`;
 

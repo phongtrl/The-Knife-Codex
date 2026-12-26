@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.0",
+      "date": "2026-12-26",
+      "title": "Every knife, drawn",
+      "changes": [
+        "74 more knives have their own drawing, with the right blade and handle",
+        "Open a knife to see its whole family side by side at the same scale",
+        "Corrected the descriptions of the eel knives, sakekiri, mukimono and kamagata usuba"
+      ]
+    },
+    {
       "version": "1.9.3",
       "date": "2026-12-26",
       "title": "Tabs on every page",

@@ -50,6 +50,12 @@ function knifeArt(id, cls = '') {
   return `<svg class="knife-art ${cls}" viewBox="-162 -8 452 66" aria-hidden="true"><use href="#knife-${id}" x="-162" y="-8" width="452" height="66" /></svg>`;
 }
 
+/* One knife standing tip up, for the rack in the Knife Roll. */
+function standingKnife(id) {
+  if (!KNIFE_ART[id]) return '';
+  return `<svg viewBox="0 0 66 452" aria-hidden="true"><g transform="translate(${33 - KNIFE_ART[id].h / 2},290) rotate(-90)"><use href="#knife-${id}" x="-162" y="-8" width="452" height="66" /></g></svg>`;
+}
+
 /* The ten knives standing on a magnetic wooden rack. `found(id)` decides which
    are shown in full; the others stay silhouettes. */
 function knifeRack(ids, found, { interactive = false, nameOf = id => id } = {}) {

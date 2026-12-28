@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.1",
+      "date": "2026-12-29",
+      "title": "Your own knife rack",
+      "changes": [
+        "The Knife Roll now shows the knives you own on a rack",
+        "Tap a knife on the rack to open it and edit its details"
+      ]
+    },
+    {
       "version": "2.0.1",
       "date": "2026-12-29",
       "title": "A menu that stays put",

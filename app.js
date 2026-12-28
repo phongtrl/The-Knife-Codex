@@ -2768,6 +2768,7 @@ function onOwnListClick(e) {
 function renderRoll() {
   const box = $('#knife-roll');
   if (!box) return;
+  renderRollRack();
   const cards = [];
   Object.entries(state.roll).forEach(([id, arr]) => {
     if (!Array.isArray(arr) || !arr.length) return;
@@ -2799,6 +2800,26 @@ function renderRoll() {
   $$('.roll-edit', box).forEach(b => b.addEventListener('click', () => openModal(b.dataset.id)));
 }
 
+/* The rack above the cards: every knife you own, one per entry. */
+function renderRollRack() {
+  const rack = $('#roll-rack');
+  if (!rack) return;
+  const slots = RACK_ORDER.filter(id => state.byId[id]).flatMap(id => {
+    const mine = getRoll(id);
+    return mine.map((r, i) => {
+      const name = escapeHtml(state.byId[id].name) + (mine.length > 1 ? ` #${i + 1}` : '');
+      return `
+        <button type="button" class="own-slot" data-id="${id}">
+          ${standingKnife(id)}
+          <span class="own-name">${name}</span>
+          ${r.length ? `<span class="own-size">${escapeHtml(r.length)}</span>` : ''}
+        </button>`;
+    });
+  });
+  rack.hidden = !slots.length;
+  rack.innerHTML = slots.join('');
+}
+
 /* ---------- Add-to-roll knife picker ---------- */
 let rollPickTimer;
 
@@ -2806,6 +2827,10 @@ let rollPickTimer;
 function wireRollAdd() {
   const addBtn = $('#roll-add');
   if (addBtn) addBtn.addEventListener('click', () => openRollPicker());
+  $('#roll-rack')?.addEventListener('click', e => {
+    const slot = e.target.closest('.own-slot');
+    if (slot) openModal(slot.dataset.id);
+  });
 
   const search = $('#rollpick-search');
   if (search) {

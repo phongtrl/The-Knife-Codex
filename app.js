@@ -2329,11 +2329,17 @@ function wirePageTabs() {
   }));
   document.addEventListener('codex:saved', updateTabNotes);
   updateTabNotes();
-  // The tabs stick right below the top bar, whatever its height.
+  // On a computer the menu sticks below the top bar and the tabs below the menu,
+  // whatever their height.
   const bar = $('.topbar');
-  const fit = () => document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+  const nav = $('.mainnav');
+  const fit = () => {
+    const root = document.documentElement.style;
+    root.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+    root.setProperty('--nav-h', `${nav.offsetHeight}px`);
+  };
   fit();
-  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(bar);
+  if ('ResizeObserver' in window) [bar, nav].forEach(el => new ResizeObserver(fit).observe(el));
 }
 
 function switchView(name) {
@@ -2358,7 +2364,7 @@ function switchView(name) {
   if (name === 'learn') { renderWizard(); renderFixit(); renderAnatomy(); renderVs(); }
   if (name === 'profile') { renderProfile(); loadLeaderboard(); }
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function wireNav() {

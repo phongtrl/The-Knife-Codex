@@ -3,6 +3,14 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.0.1",
+      "date": "2026-12-29",
+      "title": "A menu that stays put",
+      "changes": [
+        "The menu no longer moves when you change page on a computer"
+      ]
+    },
+    {
       "version": "2.0",
       "date": "2026-12-26",
       "title": "Every knife, drawn",

@@ -2319,7 +2319,7 @@ body.gated .intro-gate { background: var(--paper); }
 
 /* ---------- Codex sections ---------- */
 .page-tabs {
-  position: sticky; top: var(--topbar-h, 64px); z-index: 50;
+  position: sticky; top: var(--stick, 64px); z-index: 50;
   background: var(--paper); border-bottom: 1px solid var(--line);
 }
 .page-tabs-in { display: flex; }
@@ -2356,7 +2356,7 @@ body.gated .intro-gate { background: var(--paper); }
 
 /* ---------- Dojo: tap anywhere to continue ---------- */
 .answer-btn:disabled { pointer-events: none; }
-#quiz-stage { scroll-margin-top: calc(var(--topbar-h, 64px) + 12px); }
+#quiz-stage { scroll-margin-top: calc(var(--stick, 64px) + 12px); }
 #dojo:has(#quiz-next) { cursor: pointer; }
 .quiz-tap { flex: 1; text-align: right; font-size: 0.82rem; opacity: 0.75; }
 @media (max-width: 480px) { .quiz-tap { order: 3; flex: 1 0 100%; text-align: center; } }
@@ -2366,8 +2366,8 @@ body:has(#modal-back.open) .toast-zone { bottom: auto; top: 0.5rem; width: calc(
 body:has(#modal-back.open) .toast { max-width: 100%; padding-block: 0.4rem; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Dojo tabs ---------- */
-#dojo, #daily-section { scroll-margin-top: calc(var(--topbar-h, 64px) + 58px); }
-#quiz-stage { scroll-margin-top: calc(var(--topbar-h, 64px) + 70px); }
+#dojo, #daily-section { scroll-margin-top: calc(var(--stick, 64px) + 58px); }
+#quiz-stage { scroll-margin-top: calc(var(--stick, 64px) + 70px); }
 /* After a daily run the result comes first, today's streak below it. */
 #view-dojo.is-daily-run:not([hidden]) { display: flex; flex-direction: column; }
 #view-dojo.is-daily-run .page-tabs { order: -2; }
@@ -2398,3 +2398,14 @@ body:has(#modal-back.open) .toast { max-width: 100%; padding-block: 0.4rem; font
 .size-row.is-this { background: var(--paper); border-color: var(--line); cursor: default; }
 .size-row:focus-visible { outline: 2px solid var(--sage); outline-offset: -2px; }
 .no-art-note { margin-left: 0.6rem; font-size: 0.8rem; color: var(--ink-soft); }
+
+/* ---------- The menu stays put when you change page ---------- */
+/* Always leave room for the scrollbar, so short pages are not wider. */
+html:not(:has(body.gated)) { overflow-y: scroll; }
+:root { --stick: var(--topbar-h, 64px); }
+@media (min-width: 721px) {
+  .mainnav { top: var(--topbar-h, 64px); }
+  :root { --stick: calc(var(--topbar-h, 64px) + var(--nav-h, 52px)); }
+}
+.brand h1 { white-space: nowrap; }
+@media (min-width: 721px) and (max-width: 880px) { .hud .xp-track { display: none; } }

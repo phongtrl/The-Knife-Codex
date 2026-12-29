@@ -417,3 +417,48 @@ window.CODEX_DATA = {
     { cat: 'steel', why: 'Harder, higher-HRC steels hold an edge longer but become more brittle — they trade away toughness.', scenario: 'A very hard, high-HRC steel typically trades away which property?', answer: 'Toughness (chip resistance)', options: ['Toughness (chip resistance)', 'Edge retention', 'Sharpness', 'Corrosion resistance'] }
   ]
 };
+
+/* Blade finishes for the Learn page and the Knife Roll. `pairs` are finishes
+   often seen together with this one. */
+const FINISHES = [
+  { id: 'kurouchi', name: 'Kurouchi', kanji: '黒打', means: 'Black forged',
+    what: 'The dark scale from the forge is left on the upper part of the blade. Only the area near the edge is ground clean.',
+    good: 'Helps keep moisture off carbon steel, and hides small marks.',
+    care: 'The black layer slowly wears away with use. Dry the knife well, and don’t scrub it with anything rough.',
+    spot: 'A dark, matte upper blade above a bright edge.', pairs: ['tsuchime', 'damascus'] },
+  { id: 'nashiji', name: 'Nashiji', kanji: '梨地', means: 'Pear skin',
+    what: 'The black forge scale is taken off, but the rough surface under it is kept. It looks and feels like the skin of an Asian pear.',
+    good: 'Gives a little grip, and food sticks slightly less than on a smooth blade.',
+    care: 'The fine texture can hold water, so wipe it dry instead of leaving it to drip.',
+    spot: 'A grey, finely speckled surface with no shine.', pairs: ['tsuchime'] },
+  { id: 'tsuchime', name: 'Tsuchime', kanji: '槌目', means: 'Hammer marks',
+    what: 'The blade face is covered in dents from a hammer. It is often used on top of another finish.',
+    good: 'Small air pockets in the dents can help food let go of the blade.',
+    care: 'Water collects in the dents, so dry them properly.',
+    spot: 'Rows of shallow dents that catch the light.', pairs: ['kurouchi', 'damascus'] },
+  { id: 'migaki', name: 'Migaki', kanji: '磨き', means: 'Polished',
+    what: 'The blade is polished smooth and even. It can be anything from soft satin to almost a mirror.',
+    good: 'Glides easily through food and is simple to wipe clean.',
+    care: 'Scratches show, and wet food clings more than on a rough blade.',
+    spot: 'A clean, bright blade, often with fine lines along it.', pairs: ['tsuchime', 'damascus'] },
+  { id: 'kasumi', name: 'Kasumi', kanji: '霞', means: 'Mist',
+    what: 'Soft iron and hard steel are polished so that the iron turns cloudy and the steel stays bright. It is the classic look of single-bevel knives such as the yanagiba.',
+    good: 'Shows exactly where the hard steel begins, and the haze can be brought back on a whetstone.',
+    care: 'Soft iron rusts quickly, so wipe the knife while you work.',
+    spot: 'A misty band above a brighter strip along the edge.', pairs: [] },
+  { id: 'damascus', name: 'Damascus', kanji: '墨流し', means: 'Suminagashi, floating ink',
+    what: 'Many thin layers of different steels are joined together, then etched or blasted so the pattern shows. On most kitchen knives the layers wrap around a separate core that does the cutting.',
+    good: 'Every blade gets its own pattern. The effect is mostly about looks.',
+    care: 'Polishing and thinning make the pattern fainter. It can be etched again.',
+    spot: 'Flowing lines, like wood grain or water, that stop just above the edge.', pairs: ['tsuchime', 'kurouchi'] },
+  { id: 'mirror', name: 'Mirror', kanji: '鏡面', means: 'Kyomen, mirror surface',
+    what: 'The blade is polished through finer and finer steps until you can see yourself in it. By hand this takes many hours.',
+    good: 'Very little drag, which suits slicing knives.',
+    care: 'Every scratch shows. Use a soft cloth and never a scouring pad.',
+    spot: 'Sharp reflections along the whole blade.', pairs: ['tsuchime', 'damascus'] },
+  { id: 'honyaki', name: 'Honyaki', kanji: '本焼', means: 'True forged',
+    what: 'Strictly speaking this is a way of making a knife, not a finish. The blade is one single piece of steel. Clay on the spine makes it cool more slowly than the edge, so the edge turns hard while the spine stays softer.',
+    good: 'The border between hard and soft steel shows as a wavy line, the hamon.',
+    care: 'Difficult to make, expensive, and harder to sharpen. The hard edge chips if it is treated roughly.',
+    spot: 'A wavy, pale line along the blade and no layer of softer steel.', pairs: [] }
+];

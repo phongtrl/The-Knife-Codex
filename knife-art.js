@@ -44,16 +44,199 @@ const KNIFE_ART = {
     `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${symbols}</svg>`);
 })();
 
+/* ---------- Finishes ----------
+   A finish is saved as text, such as "kurouchi+tsuchime": at most one base,
+   plus Damascus and/or hammering on top. */
+const FINISH_BASES = ['kurouchi', 'nashiji', 'migaki', 'kasumi', 'mirror', 'honyaki'];
+
+function parseFinish(finish) {
+  const parts = String(finish || '').split('+');
+  const base = FINISH_BASES.find(b => parts.includes(b));
+  return [
+    base,
+    // Honyaki is one piece of steel, so it can't have Damascus layers.
+    base !== 'honyaki' && parts.includes('damascus') && 'damascus',
+    parts.includes('tsuchime') && 'tsuchime'
+  ].filter(Boolean);
+}
+
+/* Add or remove one finish and return the new combination. */
+function toggleFinish(finish, id) {
+  let parts = parseFinish(finish);
+  if (parts.includes(id)) return parts.filter(p => p !== id).join('+');
+  if (FINISH_BASES.includes(id)) parts = parts.filter(p => !FINISH_BASES.includes(p));
+  if (id === 'honyaki') parts = parts.filter(p => p !== 'damascus');
+  if (id === 'damascus') parts = parts.filter(p => p !== 'honyaki');
+  return parseFinish([...parts, id].join('+')).join('+');
+}
+
+/* Points along a cutting edge, from the tip back to the heel. */
+function edgePoints(k) {
+  const nums = s => s.match(/-?[\d.]+/g).map(Number);
+  let [x, y] = nums(k.top).slice(-2);
+  const pts = [[x, y]];
+  k.edge.match(/[LCQ][^LCQ]+/g).forEach(seg => {
+    const n = nums(seg);
+    // C may hold several curves after each other; L and Q hold one.
+    const size = { L: 2, Q: 4, C: 6 }[seg[0]];
+    for (let i = 0; i < n.length; i += size) {
+      const p = [x, y, ...n.slice(i, i + size)];
+      const deg = p.length / 2 - 1;
+      const bin = [[], [1, 1], [1, 2, 1], [1, 3, 3, 1]][deg];
+      for (let s = 1; s <= 40; s++) {
+        const t = s / 40;
+        let px = 0, py = 0;
+        bin.forEach((c, j) => {
+          const w = c * (1 - t) ** (deg - j) * t ** j;
+          px += w * p[2 * j]; py += w * p[2 * j + 1];
+        });
+        pts.push([px, py]);
+      }
+      [x, y] = p.slice(-2);
+    }
+  });
+  return pts;
+}
+
+/* A line that follows the edge, `up` mm above it, with a wave if wanted. */
+function edgeLine(k, up, amp = 0, len = 24) {
+  return edgePoints(k).map(([x, y]) => {
+    const w = amp * (Math.sin(x / len * 6.28) + 0.5 * Math.sin(x / len * 14.1 + 1)) / 1.5;
+    return `${x.toFixed(1)},${(y - up + w).toFixed(1)}`;
+  }).join(' L');
+}
+const aboveLine = line => `M300,-70 L${line} L-20,${line.split(',').pop()} L-20,-70Z`;
+
+/* Colours: face (upper blade), bevel, and the hard steel along the edge. */
+const FINISH_LOOK = {
+  plain:    { face: '#e6e4de', bevel: '#bdbbb4' },
+  kurouchi: { face: '#3b3936', bevel: '#aeaca5', core: '#efeeea' },
+  nashiji:  { face: '#b3b0a8', bevel: '#c9c7c0', core: '#f3f2ee' },
+  migaki:   { face: 'url(#fg-migaki)', bevel: '#d6d4ce' },
+  kasumi:   { face: '#e2e0da', bevel: 'url(#fg-mist)', core: '#fbfaf8' },
+  mirror:   { face: 'url(#fg-mirror)', bevel: 'url(#fg-mirror2)' },
+  honyaki:  { face: '#c3c4c3', bevel: '#dcdbd7' },
+  damascus: { face: '#c2bfb7', bevel: '#cfcdc6', core: '#f3f2ee' }
+};
+
+/* The surface textures, drawn once and clipped to each blade. */
+function finishTextures() {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dots = n => Array.from({ length: n }, () =>
+    `M${(rnd() * 310 - 18).toFixed(1)},${(rnd() * 56).toFixed(1)}h.1`).join('');
+  let hammer = '';
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 36; col++) {
+      const cx = (-14 + col * 8.6 + (row % 2) * 4.3 + rnd() * 3.4).toFixed(1);
+      const cy = (1 + row * 7.4 + rnd() * 3.2).toFixed(1);
+      hammer += `<use href="#fx-dent" transform="translate(${cx},${cy}) rotate(${(rnd() * 50 - 25).toFixed(0)}) scale(${(0.82 + rnd() * 0.36).toFixed(2)})" />`;
+    }
+  }
+  let dark = '', light = '';
+  for (let i = 0; i < 26; i++) {
+    let d = '';
+    for (let x = -20; x <= 290; x += 5) {
+      const y = i * 3 - 10 + 3.4 * Math.sin(x / 17 + i * 0.32) + 2.2 * Math.sin(x / 7.3 - i * 0.55) + 1.5 * Math.sin(x / 41 + i);
+      d += `${d ? 'L' : 'M'}${x},${y.toFixed(1)}`;
+    }
+    if (i % 2) dark += d; else light += d;
+  }
+  const hair = Array.from({ length: 22 }, (_, i) => `M-20,${(i * 2.5 + rnd()).toFixed(1)}H290`).join('');
+  const stops = list => list.map(([o, c]) => `<stop offset="${o}" stop-color="${c}" />`).join('');
+  return `
+    <linearGradient id="fg-migaki" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="44">${stops([[0, '#d9d7d1'], [0.35, '#fbfaf8'], [1, '#e6e4df']])}</linearGradient>
+    <linearGradient id="fg-mist" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="52">${stops([[0, '#8f8d87'], [1, '#aaa8a1']])}</linearGradient>
+    <linearGradient id="fg-mirror" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="74" y2="38" spreadMethod="repeat">${stops([[0, '#ffffff'], [0.3, '#f4f6f7'], [0.34, '#8d959a'], [0.52, '#c4cace'], [0.56, '#ffffff'], [0.8, '#dfe3e5'], [0.84, '#a4abb0'], [1, '#ffffff']])}</linearGradient>
+    <linearGradient id="fg-mirror2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="60" y2="20" spreadMethod="repeat">${stops([[0, '#aab1b5'], [0.45, '#f6f8f8'], [0.55, '#ffffff'], [1, '#aab1b5']])}</linearGradient>
+    <g id="fx-dent">
+      <ellipse rx="4.1" ry="3.7" fill="#2b2823" opacity="0.16" />
+      <path d="M-3.6,1 A4.1,3.7 0 0 1 2,-3.1" fill="none" stroke="#1d1b18" stroke-width="1.1" opacity="0.42" stroke-linecap="round" />
+      <path d="M3.7,-0.6 A4.1,3.7 0 0 1 -1.6,3.3" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.5" stroke-linecap="round" />
+    </g>
+    <g id="fx-tsuchime">${hammer}</g>
+    <g id="fx-damascus" fill="none">
+      <path d="${dark}" stroke="#4a4640" stroke-width="1.3" opacity="0.62" />
+      <path d="${light}" stroke="#ffffff" stroke-width="1" opacity="0.6" />
+    </g>
+    <g id="fx-nashiji" fill="none" stroke-linecap="round">
+      <path d="${dots(1100)}" stroke="#5f5b54" stroke-width="1.3" opacity="0.55" />
+      <path d="${dots(800)}" stroke="#ffffff" stroke-width="1.2" opacity="0.6" />
+    </g>
+    <g id="fx-kurouchi" fill="none" stroke-linecap="round">
+      <path d="${dots(150)}" stroke="#6b665f" stroke-width="5" opacity="0.28" />
+      <path d="${dots(320)}" stroke="#171513" stroke-width="2.6" opacity="0.4" />
+      <path d="${dots(160)}" stroke="#a39d93" stroke-width="0.9" opacity="0.45" />
+    </g>
+    <path id="fx-migaki" d="${hair}" stroke="#8b8982" stroke-width="0.35" opacity="0.45" fill="none" />`;
+}
+
+/* The symbol for a knife in a finish, drawn the first time it is needed. */
+function knifeSymbol(id, finish) {
+  const parts = parseFinish(finish);
+  if (!parts.length) return `knife-${id}`;
+  const sym = `knife-${id}-${parts.join('-')}`;
+  if (document.getElementById(sym)) return sym;
+  let defs = document.getElementById('finish-defs');
+  if (!defs) {
+    document.body.insertAdjacentHTML('afterbegin',
+      `<svg id="finish-defs" width="0" height="0" style="position:absolute" aria-hidden="true">${finishTextures()}</svg>`);
+    defs = document.getElementById('finish-defs');
+  }
+  const k = KNIFE_ART[id];
+  const blade = `M-15,0.5 L0,0 ${k.top} ${k.edge} L0,20 Q0,14 -7,14 L-15,14Z`;
+  const has = p => parts.includes(p);
+  const base = FINISH_BASES.find(has);
+  const look = FINISH_LOOK[base || (has('damascus') ? 'damascus' : 'plain')];
+  const core = has('damascus') && !base ? look.core : look.core || (has('damascus') && '#fbfaf8');
+  const coreLine = edgeLine(k, k.bevel * 0.42, 0.9, 26);
+  const face = aboveLine(edgeLine(k, k.bevel));
+  const hamon = edgeLine(k, k.bevel + (k.h - k.bevel) * 0.24, 2.3, 21);
+  const use = name => `<use href="#fx-${name}" />`;
+  defs.insertAdjacentHTML('beforeend', `
+    <symbol id="${sym}" viewBox="-162 -8 452 66" overflow="visible">
+      <clipPath id="fc-${sym}"><path d="${face}" /></clipPath>
+      <clipPath id="fk-${sym}"><path d="${aboveLine(coreLine)}" /></clipPath>
+      <rect class="ka-${k.wood}" x="-158" y="-5" width="112" height="24" rx="3" />
+      <path class="ka-facet" d="M-156,1.5 H-46 M-156,12.5 H-46" />
+      <path class="ka-ferrule" d="M-47,-5 h32 v24 h-32Z" />
+      <path class="ka-shine" d="M-46,1.5 h30 M-46,12.5 h30" />
+      <g clip-path="url(#clip-${id})">
+        <path d="${blade}" fill="${core || look.bevel}" />
+        ${core ? `<path d="${aboveLine(coreLine)}" fill="${look.bevel}" />
+        <path d="M${coreLine}" fill="none" stroke="#5b5851" stroke-width="0.8" opacity="0.6" />` : ''}
+        <path d="${face}" fill="${look.face}" />
+        ${base === 'honyaki' ? `
+        <path d="M${hamon}" fill="none" stroke="#ffffff" stroke-width="4.5" opacity="0.55" />
+        <path d="M${hamon} L${edgeLine(k, k.bevel).split(' L').reverse().join(' L')}Z" fill="#eeedea" />
+        <path d="M${hamon}" fill="none" stroke="#ffffff" stroke-width="1.6" />` : ''}
+        ${has('damascus') ? `<g clip-path="url(#fk-${sym})">${use('damascus')}</g>` : ''}
+        <g clip-path="url(#fc-${sym})">
+          ${['kurouchi', 'nashiji', 'migaki'].includes(base) ? `<g${has('damascus') ? ' opacity="0.55"' : ''}>${use(base)}</g>` : ''}
+          ${has('tsuchime') ? use('tsuchime') : ''}
+        </g>
+        <path d="M${edgeLine(k, k.bevel)}" fill="none" stroke="#45423c" stroke-width="0.7" opacity="0.45" />
+      </g>
+      <path class="ka-line" d="${blade}" />
+    </symbol>`);
+  return sym;
+}
+
+/* A close-up square of a blade, for buttons. */
+function finishSwatch(finish) {
+  return `<svg class="fin-swatch" viewBox="58 2 48 50" aria-hidden="true"><use href="#${knifeSymbol('gyuto', finish)}" x="-162" y="-8" width="452" height="66" /></svg>`;
+}
+
 /* A knife drawing. All use the same view box, so sizes compare correctly. */
-function knifeArt(id, cls = '') {
+function knifeArt(id, cls = '', finish = '') {
   if (!KNIFE_ART[id]) return '';
-  return `<svg class="knife-art ${cls}" viewBox="-162 -8 452 66" aria-hidden="true"><use href="#knife-${id}" x="-162" y="-8" width="452" height="66" /></svg>`;
+  return `<svg class="knife-art ${cls}" viewBox="-162 -8 452 66" aria-hidden="true"><use href="#${knifeSymbol(id, finish)}" x="-162" y="-8" width="452" height="66" /></svg>`;
 }
 
 /* One knife standing tip up, for the rack in the Knife Roll. */
-function standingKnife(id) {
+function standingKnife(id, finish) {
   if (!KNIFE_ART[id]) return '';
-  return `<svg viewBox="0 0 66 452" aria-hidden="true"><g transform="translate(${33 - KNIFE_ART[id].h / 2},290) rotate(-90)"><use href="#knife-${id}" x="-162" y="-8" width="452" height="66" /></g></svg>`;
+  return `<svg viewBox="0 0 66 452" aria-hidden="true"><g transform="translate(${33 - KNIFE_ART[id].h / 2},290) rotate(-90)"><use href="#${knifeSymbol(id, finish)}" x="-162" y="-8" width="452" height="66" /></g></svg>`;
 }
 
 /* The ten knives standing on a magnetic wooden rack. `found(id)` decides which

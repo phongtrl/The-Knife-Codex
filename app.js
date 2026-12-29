@@ -2254,7 +2254,7 @@ const VIEWS = ['home', 'codex', 'dojo', 'learn', 'profile'];
 const PAGE_TABS = {
   codex: ['codex', 'library-section', 'steel-section', 'compare'],
   dojo: ['daily-section', 'dojo'],
-  learn: ['wizard-section', 'fixit-section', 'anatomy-section', 'vs-section'],
+  learn: ['wizard-section', 'fixit-section', 'anatomy-section', 'finish-section', 'vs-section'],
   profile: ['profile-section', 'leaderboard-section', 'achievements-section', 'roll-section']
 };
 const pageOf = id => Object.keys(PAGE_TABS).find(p => PAGE_TABS[p].includes(id));
@@ -2361,7 +2361,7 @@ function switchView(name) {
   if (name === 'home') renderDashboard();
   if (name === 'codex') renderSteelGrid();
   if (name === 'dojo') { clearDailyResult(); renderDaily(); }
-  if (name === 'learn') { renderWizard(); renderFixit(); renderAnatomy(); renderVs(); }
+  if (name === 'learn') { renderWizard(); renderFixit(); renderAnatomy(); renderFinishes(); renderVs(); }
   if (name === 'profile') { renderProfile(); loadLeaderboard(); }
 
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -2647,13 +2647,13 @@ function openLibraryModal(id) {
 
 /* ---------- My Knife Roll ---------- */
 /* Ownership is stored as state.roll[id] = [ {length, steel, maker, angle,
-   lastSharpened, notes}, ... ] so a knife can be owned more than once. */
+   lastSharpened, notes, finish}, ... ] so a knife can be owned more than once. */
 function getRoll(id) {
   return Array.isArray(state.roll[id]) ? state.roll[id] : [];
 }
 
 /* One editable entry (a single physical knife) in the ownership form. */
-function ownEntryHtml(entry, i) {
+function ownEntryHtml(entry, i, id) {
   const v = f => escapeHtml(entry[f] || '');
   return `
     <div class="own-entry" data-i="${i}">
@@ -2661,6 +2661,14 @@ function ownEntryHtml(entry, i) {
         <span class="own-entry-title">Knife #${i + 1}</span>
         <button type="button" class="own-remove" data-i="${i}">Remove</button>
       </div>
+      <div class="own-art">${knifeArt(id, '', entry.finish)}</div>
+      <fieldset class="own-finish">
+        <legend>Finish</legend>
+        <div class="own-finish-list">
+          ${FINISHES.map(f => `<button type="button" class="fin-chip" data-own-finish="${f.id}" aria-pressed="${parseFinish(entry.finish).includes(f.id)}">${finishSwatch(f.id)}${f.name}</button>`).join('')}
+        </div>
+        <p class="own-hint">Tsuchime and Damascus can be added to another finish. Tap again to remove.</p>
+      </fieldset>
       <div class="own-grid">
         <label>Blade length<input type="text" data-field="length" value="${v('length')}" placeholder="e.g. 210 mm" autocomplete="off" /></label>
         <label>Steel<input type="text" data-field="steel" value="${v('steel')}" placeholder="e.g. VG10" autocomplete="off" /></label>
@@ -2676,7 +2684,7 @@ function ownEntryHtml(entry, i) {
 function renderOwnEntries(id) {
   const list = $('#m-own-list');
   if (!list) return;
-  list.innerHTML = getRoll(id).map(ownEntryHtml).join('');
+  list.innerHTML = getRoll(id).map((entry, i) => ownEntryHtml(entry, i, id)).join('');
 }
 
 /* Load the ownership checkbox + entry forms for this knife. */
@@ -2746,7 +2754,24 @@ function onOwnFieldChange(e) {
   renderRoll();
 }
 
+/* Put a finish on, or take it off, one of your knives. */
+function onOwnFinish(btn) {
+  const id = state.modalId;
+  const el = btn.closest('.own-entry');
+  const entry = getRoll(id)[+el.dataset.i];
+  if (state.modalKind !== 'knife' || !entry) return;
+  entry.finish = toggleFinish(entry.finish, btn.dataset.ownFinish);
+  const on = parseFinish(entry.finish);
+  $$('.fin-chip', el).forEach(c => c.setAttribute('aria-pressed', String(on.includes(c.dataset.ownFinish))));
+  $('.own-art', el).innerHTML = knifeArt(id, '', entry.finish);
+  saveProgress();
+  flashOwnSaved();
+  renderRoll();
+}
+
 function onOwnListClick(e) {
+  const chip = e.target.closest('.fin-chip');
+  if (chip) { onOwnFinish(chip); return; }
   const btn = e.target.closest('.own-remove');
   if (!btn) return;
   const id = state.modalId;
@@ -2776,6 +2801,7 @@ function renderRoll() {
     if (!k) return;
     arr.forEach((r, i) => {
       const facts = [
+        finishLabel(r.finish) && `Finish: ${finishLabel(r.finish)}`,
         r.length && `Length: ${escapeHtml(r.length)}`,
         r.steel && `Steel: ${escapeHtml(r.steel)}`,
         r.maker && `Maker: ${escapeHtml(r.maker)}`,
@@ -2785,7 +2811,7 @@ function renderRoll() {
       const title = arr.length > 1 ? `${k.name} <span class="roll-num">#${i + 1}</span>` : k.name;
       cards.push(`
         <article class="roll-card" data-id="${id}">
-          <div class="roll-top">${knifeArt(k.id)}<h4>${title}</h4></div>
+          <div class="roll-top">${knifeArt(k.id, '', r.finish)}<h4>${title}</h4></div>
           ${facts.length ? `<ul class="roll-facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>` : ''}
           ${r.notes ? `<p class="roll-notes">“${escapeHtml(r.notes)}”</p>` : ''}
           <button class="btn ghost small roll-edit" data-id="${id}">Edit details</button>
@@ -2810,7 +2836,7 @@ function renderRollRack() {
       const name = escapeHtml(state.byId[id].name) + (mine.length > 1 ? ` #${i + 1}` : '');
       return `
         <button type="button" class="own-slot" data-id="${id}">
-          ${standingKnife(id)}
+          ${standingKnife(id, r.finish)}
           <span class="own-name">${name}</span>
           ${r.length ? `<span class="own-size">${escapeHtml(r.length)}</span>` : ''}
         </button>`;
@@ -3180,6 +3206,54 @@ const ANATOMY_VIEWS = [
   }
 ];
 
+/* ---------- Blade finishes ---------- */
+const finishById = id => FINISHES.find(f => f.id === id);
+const finishLabel = finish => parseFinish(finish).map(id => finishById(id).name).join(', ');
+/* What the Finishes page shows: the chosen finish, and one added on top. */
+const finishView = { id: 'kurouchi', extra: '' };
+
+function renderFinishes() {
+  const box = $('#finishes');
+  if (!box) return;
+  const f = finishById(finishView.id);
+  const shown = finishView.extra ? toggleFinish(f.id, finishView.extra) : f.id;
+  box.innerHTML = `
+    <div class="fin-list" role="group" aria-label="Finishes">
+      ${FINISHES.map(x => `
+        <button type="button" class="fin-pick" data-finish="${x.id}" aria-pressed="${x.id === f.id}">
+          ${finishSwatch(x.id)}<span>${x.name}</span>
+        </button>`).join('')}
+    </div>
+    <article class="fin-card" aria-live="polite">
+      <div class="fin-art">${knifeArt('gyuto', '', shown)}</div>
+      <h4>${f.name} <span class="fin-kanji" lang="ja">${f.kanji}</span></h4>
+      <p class="fin-means">${f.means}</p>
+      <p>${f.what}</p>
+      ${f.pairs.length ? `
+      <div class="fin-pairs"><span>Often combined with</span>
+        ${f.pairs.map(p => `<button type="button" class="fin-pair" data-extra="${p}" aria-pressed="${finishView.extra === p}">${finishById(p).name}</button>`).join('')}
+      </div>` : ''}
+      <dl class="fin-facts">
+        <div><dt>How to spot it</dt><dd>${f.spot}</dd></div>
+        <div><dt>Good to know</dt><dd>${f.good}</dd></div>
+        <div><dt>Care</dt><dd>${f.care}</dd></div>
+      </dl>
+    </article>
+    <p class="fin-own">Own a knife with one of these? <button type="button" class="link-btn" id="fin-to-roll">Set its finish in your Knife Roll</button></p>`;
+}
+
+/* One listener for the whole page; keeps focus on the button just used. */
+function onFinishesClick(e) {
+  if (e.target.closest('#fin-to-roll')) { openTab('roll-section'); return; }
+  const btn = e.target.closest('[data-finish], [data-extra]');
+  if (!btn) return;
+  const { finish, extra } = btn.dataset;
+  if (finish) { finishView.id = finish; finishView.extra = ''; }
+  else finishView.extra = finishView.extra === extra ? '' : extra;
+  renderFinishes();
+  $(finish ? `#finishes [data-finish="${finish}"]` : `#finishes [data-extra="${extra}"]`)?.focus({ preventScroll: true });
+}
+
 function renderAnatomy() {
   const box = $('#anatomy');
   if (!box) return;
@@ -3538,6 +3612,7 @@ async function init() {
   $('#own-add').addEventListener('click', onOwnAdd);
   $('#m-own-list').addEventListener('input', onOwnFieldChange);
   $('#m-own-list').addEventListener('click', onOwnListClick);
+  $('#finishes').addEventListener('click', onFinishesClick);
 
   // Live search — Codex grid, Greater Codex archive, Steel Codex.
   wireSearch('#codex-search', '#codex-search-clear', v => { state.search = v; renderGrid(); });

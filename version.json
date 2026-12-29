@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.2",
+      "date": "2026-12-29",
+      "title": "Blade finishes",
+      "changes": [
+        "New Finishes page under Learn: kurouchi, nashiji, tsuchime, migaki, kasumi, Damascus, mirror and honyaki",
+        "Choose a finish for each knife in your Knife Roll and see it on the knife and the rack"
+      ]
+    },
+    {
       "version": "2.1",
       "date": "2026-12-29",
       "title": "Your own knife rack",

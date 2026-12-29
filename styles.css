@@ -2362,7 +2362,7 @@ body.gated .intro-gate { background: var(--paper); }
 .page-tab.is-active { color: var(--ink); border-bottom-color: var(--clay); }
 .page-tab:focus-visible { outline: 2px solid var(--sage); outline-offset: -3px; border-radius: 8px; }
 @media (min-width: 721px) { .page-tab { font-size: 1rem; } .page-tab small { font-size: 0.82rem; } }
-@media (max-width: 350px) { .page-tab { font-size: 0.8rem; } .page-tab small { font-size: 0.7rem; } }
+@media (max-width: 350px) { .fin-list .fin-pick { font-size: 0.74rem; } .page-tab { font-size: 0.8rem; } .page-tab small { font-size: 0.7rem; } }
 
 /* ---------- Next / previous in the detail window ---------- */
 .modal { overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; }
@@ -2437,3 +2437,40 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 }
 .brand h1 { white-space: nowrap; }
 @media (min-width: 721px) and (max-width: 880px) { .hud .xp-track { display: none; } }
+
+/* ---------- Blade finishes ---------- */
+.fin-swatch { display: block; border-radius: 8px; overflow: hidden; }
+.fin-list { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.5rem; margin-bottom: 1rem; }
+.fin-pick { display: grid; justify-items: center; gap: 0.35rem; padding: 0.5rem 0.2rem; border: 2px solid transparent; border-radius: var(--radius-sm); background: none; font: 500 0.82rem var(--font); color: var(--ink); cursor: pointer; min-width: 0; }
+.fin-pick .fin-swatch { width: 58px; }
+.fin-pick:hover { background: var(--card); }
+.fin-pick[aria-pressed="true"] { border-color: var(--clay); background: var(--card); font-weight: 700; }
+.fin-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.4rem; box-shadow: var(--shadow-soft); }
+.fin-card p { max-width: 68ch; }
+.fin-art { max-width: 760px; margin: 0.4rem auto 1.4rem; }
+.fin-art .knife-art { width: 100%; height: auto; }
+.fin-card h4 { font-family: var(--font-round); font-size: 1.45rem; }
+.fin-kanji { font-weight: 500; font-size: 1.05rem; color: var(--ink-soft); }
+.fin-card .fin-means { color: var(--ink-soft); font-size: 0.92rem; margin-bottom: 0.7rem; }
+.fin-pairs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.88rem; color: var(--ink-soft); }
+.fin-pair, .fin-chip { font: 500 0.85rem var(--font); color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: 999px; cursor: pointer; }
+.fin-pair { padding: 0.45rem 0.9rem; }
+.fin-pair[aria-pressed="true"], .fin-chip[aria-pressed="true"] { border-color: var(--clay); background: rgba(180, 103, 76, 0.1); }
+.fin-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 1.3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.fin-facts dt { font-weight: 700; font-size: 0.88rem; margin-bottom: 0.2rem; }
+.fin-facts dd { margin: 0; font-size: 0.92rem; color: var(--ink-soft); }
+.fin-own { margin-top: 1rem; font-size: 0.92rem; color: var(--ink-soft); }
+.fin-own .link-btn { font: inherit; border: 0; background: none; padding: 0.3rem 0; color: var(--clay); text-decoration: underline; cursor: pointer; }
+.fin-pick:focus-visible, .fin-pair:focus-visible, .fin-chip:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+.own-art .knife-art { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto 0.8rem; }
+.own-finish { border: 0; padding: 0; margin: 0 0 0.9rem; min-width: 0; }
+.own-finish legend { font-size: 0.82rem; color: var(--ink-soft); padding: 0; margin-bottom: 0.4rem; }
+.own-finish-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.fin-chip { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.25rem 0.8rem 0.25rem 0.3rem; }
+.fin-chip .fin-swatch { width: 28px; border-radius: 50%; aspect-ratio: 1; }
+.own-hint { font-size: 0.8rem; color: var(--ink-soft); margin-top: 0.5rem; }
+@media (max-width: 720px) {
+  .fin-list { grid-template-columns: repeat(4, 1fr); gap: 0.3rem; }
+  .fin-card { padding: 1.1rem; }
+  .fin-facts { grid-template-columns: 1fr; gap: 0.9rem; }
+}

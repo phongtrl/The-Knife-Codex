@@ -222,11 +222,11 @@ function flushCloud() {
   return pushCloud();
 }
 
-const SYNC_LABEL = { saving: 'saving…', synced: 'synced', failed: 'not synced, saved on this device' };
+const SYNC_LABEL = { saving: 'Saving…', synced: 'Synced', failed: 'Not synced, saved on this device' };
 function setSync(status) {
   state.sync = status;
   const el = $('#acct-sync');
-  if (el) el.textContent = SYNC_LABEL[status];
+  if (el) { el.textContent = SYNC_LABEL[status]; el.dataset.sync = status; }
 }
 
 /* Read this user's cloud save and merge it in. Throws if it can't be read. */
@@ -586,55 +586,16 @@ function renderAccount() {
   if (gate && gate !== box) gate.innerHTML = '';
   if (pop && pop !== box) pop.innerHTML = '';
 
+  if (state.user || state.deviceOnly) { renderAccountMenu(box); return; }
+
   if (!window.SB || !window.SB.ready) {
-    box.innerHTML = `<p class="empty-state">Cloud sync is unavailable right now. ${state.deviceOnly
-      ? 'Your progress is saved on this device only. Reload the page to try signing in again.'
-      : 'You can still use the full codex. Progress made this way stays on this device and is not added to an account.'}</p>
-      ${state.deviceOnly ? '' : '<button type="button" class="btn small" id="gate-continue">Continue on this device</button>'}`;
-    const go = $('#gate-continue');
-    if (go) go.addEventListener('click', () => {
+    box.innerHTML = `<p class="empty-state">Cloud sync is unavailable right now. You can still use the full codex. Progress made this way stays on this device and is not added to an account.</p>
+      <button type="button" class="btn small" id="gate-continue">Continue on this device</button>`;
+    $('#gate-continue').addEventListener('click', () => {
       state.deviceOnly = true;
       renderAccount();
       updateAuthUI();
     });
-    return;
-  }
-
-  if (state.user) {
-    const email = state.user.email || '';
-    const name = state.displayName || email.split('@')[0] || 'Chef';
-    box.innerHTML = `
-      <div class="account-in">
-        <div class="account-who">
-          <span class="account-em">☁️</span>
-          <div class="account-who-text">
-            <div class="account-name">${escapeHtml(name)}</div>
-            <div class="account-sub">${escapeHtml(email)} · <span id="acct-sync" aria-live="polite">${SYNC_LABEL[state.sync]}</span></div>
-          </div>
-        </div>
-        <div class="account-edit">
-          <input type="text" id="acct-name" class="auth-input" maxlength="24"
-                 value="${escapeHtml(state.displayName)}" placeholder="Display name" aria-label="Display name" />
-          <button type="button" class="btn small" id="acct-save-name">Save</button>
-        </div>
-        <div class="auth-actions">
-          <button type="button" class="btn ghost small" id="acct-logout">Log out</button>
-          <button type="button" class="btn ghost small danger" id="acct-reset">Reset progress</button>
-        </div>
-        <p class="auth-msg" id="auth-msg" aria-live="polite"></p>
-        <div class="auth-divider"><span>danger zone</span></div>
-        <button type="button" class="btn ghost small danger" id="acct-delete">Delete account</button>
-      </div>`;
-
-    $('#acct-save-name').addEventListener('click', onSaveDisplayName);
-    $('#acct-logout').addEventListener('click', async () => {
-      rememberUser(null);
-      authMsg('Saving and logging out…');
-      await Promise.race([flushCloud(), new Promise(r => setTimeout(r, 3000))]);
-      window.SB.signOut();
-    });
-    $('#acct-reset').addEventListener('click', resetProgress);
-    $('#acct-delete').addEventListener('click', onDeleteAccount);
     return;
   }
 
@@ -673,6 +634,128 @@ function renderAccount() {
   $('#auth-signup').addEventListener('click', onSignup);
   $('#auth-google').addEventListener('click', () => onOAuth('google'));
   $('#auth-reset').addEventListener('click', resetProgress);
+}
+
+/* ---------- The account dropdown ---------- */
+const chefName = () => state.displayName || (state.user?.email || '').split('@')[0] || 'Chef';
+const chefInitial = () => state.user ? [...chefName()][0].toUpperCase() : '';
+
+const MENU_ICONS = {
+  user: '<circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" />',
+  knife: '<path d="M3 21l6-6M8 14L19 3c2 4 1 8-3 11l-3 3z" />',
+  edit: '<path d="M4 20l1-4L16 5l3 3L8 19z" /><path d="M14 7l3 3" />',
+  data: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />',
+  retry: '<path d="M20 11a8 8 0 1 0-2.3 6.3" /><path d="M20 4v7h-7" />',
+  out: '<path d="M14 4H5v16h9M10 12h10M16 8l4 4-4 4" />',
+  back: '<path d="M15 6l-6 6 6 6" />',
+  next: '<path d="M9 6l6 6-6 6" />'
+};
+const menuIcon = name => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_ICONS[name]}</svg>`;
+
+/* Which part of the dropdown is showing: 'main', 'name' or 'data'. */
+let acctView = 'main';
+
+function renderAccountMenu(box) {
+  const cloud = !!state.user;
+  const item = (act, icon, label, opens) => `
+    <button type="button" class="menu-item" data-acct="${act}"${act === 'logout' ? ' id="acct-logout"' : ''}>
+      ${menuIcon(icon)}<span>${label}</span>${opens ? menuIcon('next') : ''}
+    </button>`;
+  const back = title => `
+    <button type="button" class="menu-back" data-acct="main" aria-label="Back to the account menu">${menuIcon('back')}<span>${title}</span></button>`;
+
+  if (acctView === 'name' && cloud) {
+    box.innerHTML = `${back('Change display name')}
+      <form class="menu-panel" id="acct-name-form">
+        <label for="acct-name">This is the name other chefs see on the leaderboard.</label>
+        <input type="text" id="acct-name" class="auth-input" maxlength="24" autocomplete="nickname"
+               value="${escapeHtml(state.displayName)}" placeholder="Display name" />
+        <button type="submit" class="btn primary small" id="acct-save-name">Save name</button>
+        <p class="auth-msg" id="auth-msg" aria-live="polite"></p>
+      </form>`;
+    return;
+  }
+
+  if (acctView === 'data') {
+    box.innerHTML = `${back(cloud ? 'Reset or delete' : 'Reset progress')}
+      <div class="menu-panel">
+        <p>Start again from zero. ${cloud ? 'You keep your account.' : 'This clears everything saved on this device.'}</p>
+        <button type="button" class="btn ghost small danger" data-acct="reset" id="acct-reset">Reset progress</button>
+        ${cloud ? `<hr />
+        <p>Remove your account, leaderboard profile and cloud save for good.</p>
+        <button type="button" class="btn ghost small danger" data-acct="delete" id="acct-delete">Delete account</button>` : ''}
+        <p class="auth-msg" id="auth-msg" aria-live="polite"></p>
+      </div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="menu-who">
+      ${cloud ? `<span class="avatar" aria-hidden="true">${escapeHtml(chefInitial())}</span>` : ''}
+      <div>
+        <div class="account-name">${cloud ? escapeHtml(chefName()) : 'Not signed in'}</div>
+        ${cloud ? `<div class="account-sub">${escapeHtml(state.user.email || '')}</div>
+        <div class="account-sub sync" data-sync="${state.sync}" id="acct-sync" aria-live="polite">${SYNC_LABEL[state.sync]}</div>`
+        : '<div class="account-sub">Your progress is saved on this device only.</div>'}
+      </div>
+    </div>
+    <div class="menu-group">
+      ${item('profile', 'user', 'My profile')}
+      ${item('roll', 'knife', 'My Knife Roll')}
+    </div>
+    <div class="menu-group">
+      ${cloud ? item('name', 'edit', 'Change display name', true) : ''}
+      ${item('data', 'data', cloud ? 'Reset or delete' : 'Reset progress', true)}
+    </div>
+    <div class="menu-group">
+      ${cloud ? item('logout', 'out', 'Log out') : item('retry', 'retry', 'Try signing in again')}
+    </div>
+    <p class="auth-msg" id="auth-msg" aria-live="polite"></p>`;
+}
+
+/* Show a part of the dropdown and move focus into it. */
+function showAcctView(view) {
+  const from = acctView;
+  acctView = view;
+  renderAccount();
+  (view === 'name' ? $('#acct-name') : view === 'data' ? $('#account .menu-back')
+    : $(`#account [data-acct="${from}"]`))?.focus();
+}
+
+async function onAccountClick(e) {
+  const act = e.target.closest('[data-acct]')?.dataset.acct;
+  if (!act) return;
+  if (['main', 'name', 'data'].includes(act)) return showAcctView(act);
+  if (act === 'reset') return resetProgress();
+  if (act === 'delete') return onDeleteAccount();
+  if (act === 'retry') return location.reload();
+  if (act === 'logout') {
+    rememberUser(null);
+    authMsg('Saving and logging out…');
+    await Promise.race([flushCloud(), new Promise(r => setTimeout(r, 3000))]);
+    window.SB.signOut();
+    return;
+  }
+  toggleAccountPop(false);
+  openTab(act === 'roll' ? 'roll-section' : 'profile-section');
+}
+
+/* Arrow keys, Home and End move through the dropdown. */
+function onAccountKeys(e) {
+  const pop = $('#account-pop');
+  if (e.key === 'Escape' && !pop.hidden && !$('#confirm-back').classList.contains('open')) {
+    toggleAccountPop(false);
+    $('#hud-account').focus();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || e.target.matches('input')) return;
+  if (!e.target.closest('.account-menu')) return;
+  e.preventDefault();
+  if (pop.hidden) toggleAccountPop(true);
+  const items = $$('button', pop);
+  const at = items.indexOf(document.activeElement);
+  const to = { Home: 0, End: items.length - 1, ArrowDown: at + 1, ArrowUp: at < 0 ? items.length - 1 : at - 1 }[e.key];
+  items[(to + items.length) % items.length]?.focus();
 }
 
 function authMsg(text, isError) {
@@ -728,8 +811,9 @@ async function onSaveDisplayName() {
   try {
     const { error } = await window.SB.updateDisplayName(name);
     if (error || !await flushCloud()) throw error || new Error('not synced');
-    authMsg('Display name saved.');
+    toast('✓ Display name saved.');
     updateAuthUI();
+    if (acctView === 'name' && !$('#account-pop').hidden) showAcctView('main');
     loadLeaderboard();
   } catch (e) { authMsg('Could not save your name.', true); }
 }
@@ -839,7 +923,7 @@ function renderHomeRack() {
 
 /* ---------- Top-bar account menu (top-right) ---------- */
 /* Show progress stats + rank only when signed in; otherwise just the Sign in
-   button. Also keeps the account button label current. */
+   button. Also keeps the initial on the account button current. */
 function updateAuthUI() {
   const on = !!state.user || state.deviceOnly;
   // Full gate: the app chrome stays hidden behind the intro page until signed in.
@@ -851,9 +935,9 @@ function updateAuthUI() {
   });
   const btn = $('#hud-account');
   if (btn) {
-    btn.textContent = on ? 'Account' : 'Sign in';
-    btn.classList.toggle('is-in', on);
-    btn.setAttribute('aria-label', on ? 'Account menu' : 'Sign in');
+    const avatar = $('#hud-avatar');
+    avatar.hidden = !state.user;
+    avatar.textContent = chefInitial();
   }
 }
 
@@ -865,7 +949,7 @@ function toggleAccountPop(force) {
   const open = typeof force === 'boolean' ? force : pop.hidden;
   pop.hidden = !open;
   btn.setAttribute('aria-expanded', String(open));
-  if (open) renderAccount();
+  if (open) { acctView = 'main'; renderAccount(); }
 }
 
 /* ---------- Leaderboard ---------- */
@@ -1090,9 +1174,8 @@ async function onSignedIn(user) {
   if (!await flushCloud()) toast('Could not sync. Progress is saved on this device for now.');
   if (!state.user || state.user.id !== user.id) return;
   refreshProgressViews();
-  renderAccount();
+  if (acctView === 'main') renderAccount();   // don't wipe a name being typed
   updateAuthUI();
-  toggleAccountPop(false);
   loadLeaderboard();
 }
 
@@ -1101,6 +1184,7 @@ function onSignedOut() {
   clearTimeout(cloudTimer);
   state.cloudReady = false;
   state.user = null;
+  toggleAccountPop(false);
   state.displayName = '';
   // Drop the signed-out account's data from memory so nothing carries over to
   // the next account (or the guest bucket) on this browser.
@@ -3593,7 +3677,9 @@ async function init() {
   $('#hud-account').addEventListener('click', e => { e.stopPropagation(); toggleAccountPop(); });
   $('#account-pop').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => toggleAccountPop(false));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleAccountPop(false); });
+  document.addEventListener('keydown', onAccountKeys);
+  $('#account').addEventListener('click', onAccountClick);
+  $('#account').addEventListener('submit', e => { if (e.target.id === 'acct-name-form') { e.preventDefault(); onSaveDisplayName(); } });
   wirePageTabs();
   wireModalSteps();
   wireQuizTaps();

@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.2.1",
+      "date": "2026-12-29",
+      "title": "A clearer account menu",
+      "changes": [
+        "The account button is now a dropdown with an arrow",
+        "Go straight to your profile and Knife Roll from the menu",
+        "Reset and delete have moved one step in, so you can't tap them by mistake"
+      ]
+    },
+    {
       "version": "2.2",
       "date": "2026-12-29",
       "title": "Blade finishes",

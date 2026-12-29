@@ -3,6 +3,14 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.2.2",
+      "date": "2026-12-29",
+      "title": "Sign-in page fix",
+      "changes": [
+        "The boxes on the sign-in page have their spacing back"
+      ]
+    },
+    {
       "version": "2.2.1",
       "date": "2026-12-29",
       "title": "A clearer account menu",

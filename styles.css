@@ -1795,8 +1795,8 @@ body.gated .intro-gate {
 
 .account { margin-top: 0.4rem; }
 .account-pop .account { margin-top: 0; }
-.account-pop .auth-form,
-.account-pop .auth-form { display: flex; flex-direction: column; gap: 0.7rem; max-width: 420px; }.auth-input {
+.auth-form { display: flex; flex-direction: column; gap: 0.7rem; max-width: 420px; }
+.auth-input {
   font-family: var(--font);
   width: 100%;
   font-size: 0.92rem;

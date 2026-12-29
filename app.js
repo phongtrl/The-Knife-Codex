@@ -1983,7 +1983,7 @@ const LIBRARY = [
       { name: 'Kamagata Usuba', kanji: '鎌形薄刃', jp: 'Sickle-Shaped Thin Blade', note: 'The Kansai-region usuba. Its spine curves down to the edge like a sickle, giving the flat blade a tip for finer work.' },
       { name: 'Mukimono', kanji: '剥き物', jp: 'Decorative Peeling', note: 'A small cousin of the usuba with a sharply angled point, made for carving vegetable garnishes and decorations.' },
       { name: 'Kawamuki', kanji: '皮剥き', jp: 'Peeling', note: 'A small, nimble blade dedicated to peeling the skin from fruit and vegetables.' },
-      { name: 'Negikiri', kanji: '葱切', jp: 'Scallion Cutter', note: 'A specialist for shaving green onions and leeks into fine, feathery strands.' },
+      { name: 'Negikiri', kanji: '葱切', jp: 'Scallion Cutter', note: 'A slim, single-bevel blade with a curved edge and a square tip, made for cutting long onions into fine rings and strands.' },
       { name: 'Suikakiri', kanji: '西瓜切', jp: 'Watermelon Cutter', note: 'A long, thin rectangular blade, like a stretched nakiri, that crosses a whole watermelon in one cut.' }
     ]
   },
@@ -2048,9 +2048,9 @@ const LIBRARY = [
       { name: 'Nagoya Unagisaki', kanji: '名古屋鰻裂き', jp: 'Nagoya Eel Splitter', note: 'The Nagoya style: a short, narrow blade with a squared-off end.' },
       { name: 'Hamo-kiri', kanji: '鱧切', jp: 'Pike-Conger Cutter', note: 'A heavy, square blade for honekiri — scoring the many fine bones of pike conger.' },
       { name: 'Katsuo Hocho', kanji: '鰹包丁', jp: 'Bonito Knife', note: 'Shaped for cleanly slicing skipjack tuna and bonito.' },
-      { name: 'Kujira Hocho', kanji: '鯨包丁', jp: 'Whale Knife', note: 'A historic long blade once used to portion whale meat.' },
+      { name: 'Kujira Hocho', kanji: '鯨包丁', jp: 'Whale Knife', note: 'A big, broad blade that sweeps up at the tip, with a long handle. Made for whale, and also used on tuna and other large fish.' },
       { name: 'Sakekiri', kanji: '鮭切', jp: 'Salmon Cutter', note: 'A wide but thin blade, shaped much like a deba, for cutting up whole salmon.' },
-      { name: 'Kaniwari', kanji: '蟹割', jp: 'Crab Splitter', note: 'A sturdy tool for cracking and splitting crab shells.' },
+      { name: 'Kaniwari', kanji: '蟹割', jp: 'Crab Splitter', note: 'A heavy deba for cutting through crab shell, also sold as kanisaki deba. The edge is ground on the opposite side from a normal deba, so it stays out of the meat.' },
       { name: 'Dojosaki', kanji: 'どじょう裂', jp: 'Loach Splitter', note: 'A small, thin cousin of the Tokyo eel knife for opening loach and conger eel. Also called anagosaki.' },
       { name: 'Ikasaki', kanji: 'イカサキ', jp: 'Squid Splitter', note: 'A small knife with a rounded spine for opening and cleaning squid.' },
       { name: 'Tarasaki', kanji: '鱈裂き', jp: 'Cod Splitter', note: 'A cod specialist with a notch at the heel, so the hand can grip close to the blade.' },
@@ -2081,7 +2081,7 @@ const LIBRARY = [
       { name: 'Menkiri', kanji: '麺切', jp: 'Noodle Cutter', note: 'A tall, straight blade that slices rolled dough into even noodles.' },
       { name: 'Sobakiri', kanji: '蕎麦切', jp: 'Soba Cutter', note: 'A heavy rectangular knife for cutting buckwheat soba by hand.' },
       { name: 'Udonkiri', kanji: '饂飩切', jp: 'Udon Cutter', note: 'A close cousin of the sobakiri, sized for thick udon.' },
-      { name: 'Mochikiri', kanji: '餅切', jp: 'Mochi Cutter', note: 'Built to cut dense, sticky rice cakes cleanly.' },
+      { name: 'Mochikiri', kanji: '餅切', jp: 'Mochi Cutter', note: 'A curved blade with a handle at each end. You rock it with both hands to press through firm rice cake. One-handed versions exist too.' },
       { name: 'Pankiri', kanji: 'パン切', jp: 'Bread Knife', note: 'The Japanese serrated bread knife.' },
       { name: 'Kashikiri', kanji: '菓子切', jp: 'Confection Cutter', note: 'A fine blade for slicing delicate wagashi and sweets.' }
     ]

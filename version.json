@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.2.4",
+      "date": "2026-12-29",
+      "title": "The last four knives, drawn",
+      "changes": [
+        "Negikiri, kujira hocho, kaniwari and mochikiri now have drawings, so every knife in the Codex has one",
+        "Better descriptions for these four knives"
+      ]
+    },
+    {
       "version": "2.2.3",
       "date": "2026-12-29",
       "title": "A tidy top bar",

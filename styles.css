@@ -1697,23 +1697,8 @@ body.gated .intro-gate {
 @media (max-width: 720px) {
   .hud .stat.hide-sm { display: none; }
   .xp-track { display: none; }
-  /* Stack the rank badge on top with the XP figure tucked beneath it, so the
-     HUD stays narrow and the brand title never wraps. */
-  .hud-cluster {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-  }
-  .hud-cluster .rank-badge { order: 1; }
-  .hud-cluster #hud-stat-xp:not([hidden]) {
-    order: 2;
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: baseline;
-    gap: 4px;
-  }
-  .hud-cluster #hud-stat-xp .label { font-size: 0.55rem; }
-  .hud-cluster #hud-stat-xp .value { font-size: 0.82rem; line-height: 1; }
+  /* XP sits inside the rank button here (.rank-badge-xp). */
+  .hud-cluster #hud-stat-xp { display: none; }
   /* Let the brand yield space (truncate) so the account button can never be
      pushed past the top-bar boundary, and keep the button itself compact. */
   .brand { min-width: 0; }
@@ -1739,10 +1724,8 @@ body.gated .intro-gate {
   .brand { gap: 0.5rem; }
   .brand .mark { width: 32px; height: 32px; font-size: 1rem; }
   .brand h1 { font-size: 0.9rem; }
-  .hud { gap: 0.55rem; }
   .hud .stat .label { font-size: 0.55rem; }
   .hud .stat .value { font-size: 0.95rem; }
-  .hud .rank-badge { padding: 0.3rem 0.6rem; font-size: 0.66rem; }
   .hero { padding: 2.4rem 0 1rem; }
   .hero .eyebrow { margin-bottom: 0.9rem; }
   .hero .cta-row { flex-direction: column; }
@@ -1772,7 +1755,7 @@ body.gated .intro-gate {
   font: 500 0.85rem var(--font); white-space: nowrap; cursor: pointer;
 }
 .account-btn .avatar[hidden] + .account-label { display: inline; padding-left: 0.4rem; }
-.account-btn:hover, .account-btn[aria-expanded="true"] { background: var(--card); border-color: var(--clay-soft); }
+.account-btn[aria-expanded="true"] { background: var(--card); border-color: var(--clay-soft); }
 .chev { flex: none; transition: transform 0.2s var(--ease); }
 .account-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .avatar { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--clay); color: #fff; font: 700 0.85rem/1 var(--font); }
@@ -2483,3 +2466,23 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .menu-panel hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 0.4rem 0; }
 .account-pop .auth-msg:empty { display: none; }
 .menu-group + .auth-msg { padding: 0 0.6rem 0.5rem; }
+
+/* ---------- Top bar: one line, one height ---------- */
+.topbar { --ctl: 38px; }
+.hud, .hud-cluster { gap: 0.9rem; }
+.hud .rank-badge, .refresh-btn, .account-btn { height: var(--ctl); min-height: 0; box-sizing: border-box; }
+.hud .rank-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0 0.9rem; line-height: 1; }
+.hud .rank-badge[hidden] { display: none; }
+.refresh-btn { width: var(--ctl); flex: none; }
+.account-btn { padding: 0 0.6rem 0 4px; }
+.rank-badge-xp { display: none; }
+@media (hover: hover) { .account-btn:hover { background: var(--card); border-color: var(--clay-soft); } }
+@media (max-width: 720px) {
+  .hud, .hud-cluster { gap: 0.45rem; }
+  .hud .rank-badge { padding: 0 0.65rem; font-size: 0.82rem; font-weight: 600; letter-spacing: 0; }
+  .rank-badge-xp { display: inline; }
+  .account-btn { gap: 0.25rem; padding-right: 0.45rem; }
+}
+@media (max-width: 400px) { .rank-badge-xp small { display: none; } }
+/* Very narrow phones: the logo alone, so nothing is cut off. */
+@media (max-width: 358px) { .brand > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

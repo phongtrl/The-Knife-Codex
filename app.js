@@ -470,8 +470,8 @@ function updateHud() {
   $('#hud-collected').textContent = discoveredKnives();
   $('#hud-total').textContent = totalKnives();
   updateTabNotes();
-  $('#hud-rank').innerHTML = `${rank.emoji}<span class="rank-badge-name"> ${rank.name}</span>`;
-  $('#hud-rank').setAttribute('aria-label', `Rank: ${rank.name}. View your profile`);
+  $('#hud-rank').innerHTML = `${rank.emoji}<span class="rank-badge-name"> ${rank.name}</span><span class="rank-badge-xp">${state.xp}<small> XP</small></span>`;
+  $('#hud-rank').setAttribute('aria-label', `Rank: ${rank.name}, ${state.xp} XP. View your profile`);
 
   let pct = 100;
   if (nxt) {

@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.1",
+      "date": "2027-01-01",
+      "title": "140 quests",
+      "changes": [
+        "Knife Journey has a quest list: 9 story quests, 112 from the people you meet and 19 long quests",
+        "Neighbours, cooks, rivals and masters now have names and tasks: deliveries, lost things, dishes, knife questions and more",
+        "Look for ! and ? above people's heads, and tap the goal line (or press J) to open the list",
+        "Three small new quests every day"
+      ]
+    },
+    {
       "version": "3.0.2",
       "date": "2027-01-01",
       "title": "Start on your phone, continue on your PC",

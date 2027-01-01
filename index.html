@@ -403,10 +403,11 @@
       <div class="g-screen">
         <canvas id="g-canvas" width="240" height="192" tabindex="0" role="application" aria-label="Knife Journey game. Move with W, A, S and D or the arrow keys, talk with E or Enter, open the menu with M. You can also click the map."></canvas>
         <div class="g-hud" id="g-hud"></div>
+        <div class="g-note" id="g-note" role="status" hidden></div>
         <div class="g-say" id="g-say" aria-live="polite" hidden></div>
       </div>
       <div class="g-deck">
-        <p class="g-goal" id="g-goal"></p>
+        <button type="button" class="g-goal" id="g-goal"></button>
         <div class="g-controls">
           <div class="g-dpad" role="group" aria-label="Move">
             <button type="button" data-pad="up" aria-label="Up">▲</button>
@@ -425,7 +426,7 @@
       <div class="g-choice" id="g-choice" hidden></div>
       <div class="g-panel" id="g-panel" hidden></div>
     </div>
-    <p class="g-keys">Move with WASD, the arrow keys or the mouse. E talks and uses things, Esc goes back, M opens the menu. Hold Shift to run.</p>
+    <p class="g-keys">Move with WASD, the arrow keys or the mouse. E talks and uses things, Esc goes back, M opens the menu, J opens your quests. Hold Shift to run.</p>
   </section>
 
   <section class="view" id="view-profile" data-view="profile" hidden>
@@ -689,6 +690,7 @@
   <script src="supabase.js"></script>
   <script src="app.js"></script>
   <script src="game-data.js"></script>
+  <script src="game-quests.js"></script>
   <script src="game-art.js"></script>
   <script src="game.js"></script>
   <script src="updates.js"></script>

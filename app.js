@@ -95,6 +95,7 @@ const state = {
   dojo: { rounds: 0, answered: 0, correct: 0, best: 0, perfect: 0, bestStreak: 0 },
   // Daily Dojo tracking (persisted). history = date keys of completed days.
   daily: { date: '', done: false, score: 0, streak: 0, lastDate: '', history: [] },
+  game: null,        // the Knife Journey save (see game.js)
   modalId: null,     // id of the knife currently shown in the detail modal
   modalKind: null,   // 'knife' | 'stone' | 'steel'
   // ---- Cloud / account (Supabase) ----
@@ -142,7 +143,8 @@ function progressPayload() {
     seenQuiz: [...state.seenQuiz],
     dojo: state.dojo,
     daily: state.daily,
-    dojoMode: state.dojoMode
+    dojoMode: state.dojoMode,
+    game: state.game
   };
 }
 
@@ -162,6 +164,7 @@ function applyPayload(data) {
   if (data.dojo) state.dojo = { ...state.dojo, ...data.dojo };
   if (data.daily) state.daily = { ...state.daily, ...data.daily };
   if (data.dojoMode) state.dojoMode = data.dojoMode;
+  state.game = data.game || null;
 }
 
 function normalizeRoll(roll) {
@@ -303,6 +306,15 @@ function mergeRemote(remote) {
     }
     state.daily.history = mergedHistory;
   }
+  state.game = newerGame(state.game, remote.game);
+}
+
+/* Two saves of the Knife Journey can't be mixed. Keep the journey that was
+   started last, and for the same journey the one that was played longest. */
+function newerGame(a, b) {
+  if (!a || !b) return a || b || null;
+  if ((a.born || 0) !== (b.born || 0)) return (a.born || 0) > (b.born || 0) ? a : b;
+  return (b.played || 0) > (a.played || 0) ? b : a;
 }
 
 /* ---------- Helpers ---------- */
@@ -864,6 +876,7 @@ function clearProgressState() {
   state.dojo = { rounds: 0, answered: 0, correct: 0, best: 0, perfect: 0, bestStreak: 0 };
   state.daily = { date: '', done: false, score: 0, streak: 0, lastDate: '', history: [] };
   state.dojoMode = 'all';
+  state.game = null;
 }
 
 /* Permanently delete the signed-in user's account (auth row + cloud profile &
@@ -1205,6 +1218,7 @@ function refreshProgressViews() {
   renderDashboard();
   updateHud();
   checkAchievements();
+  document.dispatchEvent(new Event('codex:refreshed'));
 }
 
 
@@ -2330,7 +2344,7 @@ function renderLibrary() {
 }
 
 /* ---------- View router ---------- */
-const VIEWS = ['home', 'codex', 'dojo', 'learn', 'profile'];
+const VIEWS = ['home', 'codex', 'dojo', 'learn', 'game', 'profile'];
 
 /* Switch the active top-level view and lazily (re)render its dynamic content. */
 /* Every page but Home shows one section at a time, picked with the tabs at its
@@ -2449,6 +2463,7 @@ function switchView(name) {
   if (name === 'profile') { renderProfile(); loadLeaderboard(); }
 
   window.scrollTo({ top: 0, behavior: 'instant' });
+  document.dispatchEvent(new Event('codex:view'));   // game.js starts and stops
 }
 
 function wireNav() {
@@ -2475,7 +2490,7 @@ function wireSwipeNav() {
   let startX = 0, startY = 0, startT = 0, tracking = false;
 
   main.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || inScrollableX(e.target)) { tracking = false; return; }
+    if (e.touches.length !== 1 || state.view === 'game' || inScrollableX(e.target)) { tracking = false; return; }
     const t = e.touches[0];
     startX = t.clientX; startY = t.clientY; startT = Date.now(); tracking = true;
   }, { passive: true });

@@ -3,6 +3,18 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.0",
+      "date": "2027-01-01",
+      "title": "The Knife Journey",
+      "changes": [
+        "A new pixel adventure: create your chef and travel through five Japanese knife towns",
+        "Earn money by sharpening, cooking and winning duels, then buy 27 real knives from the Codex",
+        "Side trips to Solingen, Thiers and Sheffield",
+        "Buy bigger rolls and cases to carry more knives, and collect seals and achievements",
+        "Play with the keyboard, the mouse or the pad on your phone. The game saves by itself, also to your account"
+      ]
+    },
+    {
       "version": "2.3",
       "date": "2027-01-01",
       "title": "How blades are built",

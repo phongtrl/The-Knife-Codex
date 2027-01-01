@@ -462,3 +462,33 @@ const FINISHES = [
     care: 'Difficult to make, expensive, and harder to sharpen. The hard edge chips if it is treated roughly.',
     spot: 'A wavy, pale line along the blade and no layer of softer steel.', pairs: [] }
 ];
+
+/* How blades are built, for the Learn page. `side` is the knife and finish
+   shown from the side. */
+const BUILDS = [
+  { id: 'mono', name: 'One steel', kanji: '全鋼', means: 'Zenko, all steel', side: ['gyuto', ''],
+    what: 'The whole blade is one piece of steel, hardened all the way through. Most Western knives and many Japanese gyuto are made this way.',
+    good: 'Simple and even, and it can be thinned and sharpened for years without reaching another layer.',
+    care: 'There is no soft layer to protect the steel. How it behaves depends on the steel and its hardness.',
+    spot: 'No line along the blade, and the same steel on the spine.' },
+  { id: 'honyaki', name: 'Honyaki', kanji: '本焼', means: 'True forged', side: ['gyuto', 'honyaki'],
+    what: 'Also one piece of steel, but the spine is covered in clay before the blade is cooled. The spine cools slowly and stays tougher, while the edge gets hard.',
+    good: 'Holds its shape and its edge very well.',
+    care: 'Difficult to make, expensive, and harder to sharpen. The edge chips if it is treated roughly.',
+    spot: 'Often a wavy line, the hamon, and no layer of softer steel.' },
+  { id: 'sanmai', name: 'San mai', kanji: '三枚', means: 'Three layers', side: ['gyuto', 'kasumi'],
+    what: 'A core of hard steel between two layers of softer steel, like a sandwich. The core goes all the way from the edge to the spine.',
+    good: 'The soft sides support the hard core and are easy to grind. Stainless sides also keep rust off a carbon steel core.',
+    care: 'Sides of soft iron rust quickly, so keep them dry.',
+    spot: 'A line above the edge, and often a thin stripe of core steel along the spine.' },
+  { id: 'warikomi', name: 'Warikomi', kanji: '割込', means: 'Split and insert', side: ['gyuto', 'kasumi'],
+    what: 'Soft steel is split open and a piece of hard steel is set inside, like the sausage in a hot dog. The soft steel wraps around the spine.',
+    good: 'Uses less hard steel, and cuts and sharpens much like san mai.',
+    care: 'The same as san mai. Some makers use the two names for the same thing.',
+    spot: 'A line above the edge, but only soft steel on the spine.' },
+  { id: 'nimai', name: 'Ni mai', kanji: '二枚', means: 'Two layers', side: ['yanagiba', 'kasumi'],
+    what: 'Hard steel joined to soft iron on one side only. This is how most single-bevel knives are built, such as the yanagiba, deba and usuba.',
+    good: 'The hard steel covers the whole flat back, and the soft iron makes the wide bevel quicker to sharpen.',
+    care: 'Sharpen the bevel side, and only touch the back lightly to take off the burr.',
+    spot: 'A misty bevel with a bright edge on the front, and only hard steel on the back.' }
+];

@@ -2338,7 +2338,7 @@ const VIEWS = ['home', 'codex', 'dojo', 'learn', 'profile'];
 const PAGE_TABS = {
   codex: ['codex', 'library-section', 'steel-section', 'compare'],
   dojo: ['daily-section', 'dojo'],
-  learn: ['wizard-section', 'fixit-section', 'anatomy-section', 'finish-section', 'vs-section'],
+  learn: ['wizard-section', 'fixit-section', 'anatomy-section', 'finish-section', 'build-section', 'vs-section'],
   profile: ['profile-section', 'leaderboard-section', 'achievements-section', 'roll-section']
 };
 const pageOf = id => Object.keys(PAGE_TABS).find(p => PAGE_TABS[p].includes(id));
@@ -2445,7 +2445,7 @@ function switchView(name) {
   if (name === 'home') renderDashboard();
   if (name === 'codex') renderSteelGrid();
   if (name === 'dojo') { clearDailyResult(); renderDaily(); }
-  if (name === 'learn') { renderWizard(); renderFixit(); renderAnatomy(); renderFinishes(); renderVs(); }
+  if (name === 'learn') { renderWizard(); renderFixit(); renderAnatomy(); renderFinishes(); renderBuilds(); renderVs(); }
   if (name === 'profile') { renderProfile(); loadLeaderboard(); }
 
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -3338,6 +3338,89 @@ function onFinishesClick(e) {
   $(finish ? `#finishes [data-finish="${finish}"]` : `#finishes [data-extra="${extra}"]`)?.focus({ preventScroll: true });
 }
 
+/* ---------- How blades are built ---------- */
+let buildView = 'sanmai';
+
+/* A blade cut across: spine at the top, edge at the bottom, drawn thicker
+   than in real life so the layers can be seen. */
+function buildSection(id) {
+  const outline = id === 'nimai' ? '12,6 44,6 44,164 12,104' : '8,6 52,6 30,164';
+  const inside = {
+    mono: '',
+    honyaki: '<path class="bs-tough" d="M0,0 H60 V112 Q52,106 45,112 T30,112 T15,112 T0,112Z" />',
+    sanmai: '<path class="bs-soft" d="M0,0 H24 V120 L30,164 H0Z M60,0 H36 V120 L30,164 H60Z" />',
+    warikomi: '<path class="bs-soft" fill-rule="evenodd" d="M0,0 H60 V164 H30 L36,120 V52 Q36,46 30,46 Q24,46 24,52 V120 L30,164 H0Z" />',
+    nimai: '<path class="bs-soft" d="M0,0 H32 V164 H0Z" />'
+  }[id];
+  return `<svg class="bs" viewBox="4 2 52 166" aria-hidden="true">
+    <clipPath id="bs-${id}"><polygon points="${outline}" /></clipPath>
+    <g clip-path="url(#bs-${id})"><polygon class="bs-hard" points="${outline}" />${inside}</g>
+    <polygon class="bs-line" points="${outline}" />
+  </svg>`;
+}
+
+/* The same blade seen from above, looking down on the spine. */
+function buildSpine(id) {
+  const main = { mono: 'bs-hard', honyaki: 'bs-tough' }[id] || 'bs-soft';
+  const core = { sanmai: '<rect class="bs-hard" x="0" y="9" width="240" height="4" />', nimai: '<rect class="bs-hard" x="0" y="13" width="240" height="9" />' }[id] || '';
+  const d = 'M1,2 H150 Q210,4 239,11 Q210,18 150,20 H1Z';
+  return `<svg class="bs-top" viewBox="0 0 240 22" aria-hidden="true">
+    <clipPath id="bt-${id}"><path d="${d}" /></clipPath>
+    <g clip-path="url(#bt-${id})"><path class="${main}" d="${d}" />${core}</g>
+    <path class="bs-line" d="${d}" />
+  </svg>`;
+}
+
+function renderBuilds() {
+  const box = $('#builds');
+  if (!box) return;
+  const b = BUILDS.find(x => x.id === buildView);
+  const key = [['hard', 'Hard cutting steel'],
+    b.id === 'honyaki' && ['tough', 'Same steel, softer and tougher'],
+    ['sanmai', 'warikomi', 'nimai'].includes(b.id) && ['soft', 'Soft steel or iron']].filter(Boolean);
+  box.innerHTML = `
+    <div class="fin-list build-list" role="group" aria-label="Ways to build a blade">
+      ${BUILDS.map(x => `
+        <button type="button" class="fin-pick" data-build="${x.id}" aria-pressed="${x.id === b.id}">
+          ${buildSection(x.id).replaceAll(`bs-${x.id}`, `bsp-${x.id}`)}<span>${x.name}</span>
+        </button>`).join('')}
+    </div>
+    <article class="fin-card" aria-live="polite">
+      <div class="build-top">
+        <figure class="build-cut">
+          ${buildSection(b.id)}
+          <figcaption>Cut across</figcaption>
+        </figure>
+        <div class="build-text">
+          <h4>${b.name} <span class="fin-kanji" lang="ja">${b.kanji}</span></h4>
+          <p class="fin-means">${b.means}</p>
+          <p>${b.what}</p>
+          <ul class="build-key">
+            ${key.map(([c, t]) => `<li><span class="bk bk-${c}"></span>${t}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+      <div class="build-views">
+        <figure>${buildSpine(b.id)}<figcaption>The spine, from above</figcaption></figure>
+        <figure>${knifeArt(b.side[0], '', b.side[1])}<figcaption>From the side</figcaption></figure>
+      </div>
+      <dl class="fin-facts">
+        <div><dt>How to spot it</dt><dd>${b.spot}</dd></div>
+        <div><dt>Good to know</dt><dd>${b.good}</dd></div>
+        <div><dt>Care</dt><dd>${b.care}</dd></div>
+      </dl>
+    </article>
+    <p class="fin-own">The blade is drawn thicker than in real life. A dark or polished finish can hide the lines on a real knife.</p>`;
+}
+
+function onBuildsClick(e) {
+  const btn = e.target.closest('[data-build]');
+  if (!btn) return;
+  buildView = btn.dataset.build;
+  renderBuilds();
+  $(`#builds [data-build="${buildView}"]`)?.focus({ preventScroll: true });
+}
+
 function renderAnatomy() {
   const box = $('#anatomy');
   if (!box) return;
@@ -3699,6 +3782,7 @@ async function init() {
   $('#m-own-list').addEventListener('input', onOwnFieldChange);
   $('#m-own-list').addEventListener('click', onOwnListClick);
   $('#finishes').addEventListener('click', onFinishesClick);
+  $('#builds').addEventListener('click', onBuildsClick);
 
   // Live search — Codex grid, Greater Codex archive, Steel Codex.
   wireSearch('#codex-search', '#codex-search-clear', v => { state.search = v; renderGrid(); });

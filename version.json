@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "2.3",
+      "date": "2027-01-01",
+      "title": "How blades are built",
+      "changes": [
+        "New Build page under Learn: look inside single steel, honyaki, san mai, warikomi and ni mai blades",
+        "See each one cut across, from above and from the side, and learn how to tell them apart"
+      ]
+    },
+    {
       "version": "2.2.4",
       "date": "2026-12-29",
       "title": "The last four knives, drawn",

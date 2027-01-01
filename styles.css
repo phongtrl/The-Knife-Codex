@@ -2633,6 +2633,15 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .game .g-music { position: absolute; z-index: 1; top: 2.55rem; left: 8px; width: 40px; height: 36px; background: var(--g-paper); border: 2px solid var(--g-ink); font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .g-music[aria-pressed="false"] { color: #a89888; } .g-music[aria-pressed="false"]::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: #b8443c; transform: rotate(-35deg); }
 
+/* Touch screens: you point on the map, so it gets almost the whole screen. */
+.game.point { container-type: inline-size; grid-template-rows: minmax(0, 1fr) auto; height: clamp(440px, calc(100dvh - 190px), 860px); }
+.point .g-screen { aspect-ratio: auto; } .point #g-canvas { touch-action: none; -webkit-touch-callout: none; }
+.point .g-deck { flex-direction: row; align-items: center; padding: 0.5rem 0.6rem 0.6rem; } .point .g-goal { flex: 1; min-width: 0; min-height: 48px; padding: 0.3rem 0.5rem 0.3rem 0.65rem; gap: 0.4rem; font-size: 0.8rem; line-height: 1.25; } .point .g-goal em { padding: 0.15rem 0.4rem; }
+.point .g-dpad, .point .g-ab { display: none; } .point .g-controls .g-start { align-self: center; min-height: 48px; padding-inline: 0.9rem; }
+.point .g-choice { grid-area: 1 / 1 / -1 / -1; position: absolute; left: 0; right: 0; bottom: 0; top: 80cqw; height: auto; min-height: 0; }
+.point:has(.g-choice:not([hidden])) .g-screen { border-bottom-color: transparent; }
+.point:has(.g-choice:not([hidden])) .g-say { bottom: calc(100% - 80cqw + 8px); }
+
 /* Sound settings. */
 .g-sound { position: absolute; z-index: 4; top: 2.55rem; left: 54px; width: min(290px, calc(100% - 64px)); padding: 0.7rem 0.9rem 0.9rem; background: var(--g-paper); border: 3px solid var(--g-ink); border-radius: 12px; box-shadow: 0 0 0 2px #d8a24a, 0 10px 24px rgba(0, 0, 0, 0.4); }
 .g-sound[hidden] { display: none; } .g-sound h3 { font: 400 1.15rem/1.2 var(--g-pixel); } .g-sound .g-main { min-height: 40px; margin-top: 0.5rem; }
@@ -2737,6 +2746,7 @@ body:has(#view-game.is-active) .nudge { display: none; }
   .game { width: 100%; max-width: 560px; margin: 0 auto; border-width: 0 0 4px; border-radius: 0; }
   .g-keys { display: none; }
   .game { grid-template-rows: auto minmax(232px, calc(100dvh - 80vw - 124px)); }
+  .game.point { grid-template-rows: minmax(0, 1fr) auto; height: max(440px, calc(100dvh - 124px)); }
   .g-dpad { grid-template: ". u ." 46px "l . r" 46px ". d ." 46px / 46px 46px 46px; }
   .g-ab { gap: 0.4rem; }
   .g-ab button { width: 54px; height: 54px; }

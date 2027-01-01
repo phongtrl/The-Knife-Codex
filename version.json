@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.4",
+      "date": "2027-01-02",
+      "title": "Point to walk",
+      "changes": [
+        "Knife Journey on a phone: tap a place, a person or a door to go there, or hold your finger on the map and the chef follows it",
+        "The chef runs when you point far away, and finds the way around houses and water",
+        "The map now fills almost the whole screen. Want the wheel back? Turn it on under Menu, How to play"
+      ]
+    },
+    {
       "version": "3.3.2",
       "date": "2027-01-01",
       "title": "Smooth doors",

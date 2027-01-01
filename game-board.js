@@ -184,7 +184,7 @@ const CutBoard = (() => {
 
   /* Lines to follow on one food, one after the other. calls done(results). */
   function lines(st, { kind, cuts, speed, easy, keys, x = () => st.w / 2, y = () => st.h / 2, onCut, done }) {
-    const size = Math.min((st.w - 50) / FW, (st.h - 46) / FH), it = newItem(kind, x(), y(), size);
+    const size = Math.max(0.1, Math.min((st.w - 50) / FW, (st.h - 46) / FH)), it = newItem(kind, x(), y(), size);
     const [x0, y0, x1, y1] = it.art.box, results = [];
     let n = 0, guide = null, born = st.t, wait = 0;
     const next = () => {

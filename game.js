@@ -3,7 +3,8 @@
    the rest of the progress, on the device and in the account. */
 (() => {
   const D = GAME_DATA, A = GameArt;
-  const VW = 240, VH = 192, T = 16;
+  const SW = 240, SH = 192, T = 16;      // kitchen and duel pictures are always this size
+  let VW = SW, VH = SH;                  // the map can be taller on a phone
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const SOLID = new Set([...'~TLDXwhsgqbktc']);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,6 +20,7 @@
   let run = 0;             // goes up when a new save is loaded, to stop old scripts
   let held = [];           // direction keys held down, newest last
   let fast = false;
+  let pointing = false;    // no wheel: the map is the control
   const me = { x: 0, y: 0, dir: 'down', px: 0, py: 0, moving: 0, step: 0 };
   let scene = null;        // duel scene, when one is on screen
   const cv = el('g-canvas');
@@ -149,6 +151,7 @@
     map = room ? roomMap(town, room) : townMap(town);
     route = null;
     Object.assign(me, { x, y, dir, px: x * T, py: y * T, moving: 0 });
+    point = null; hurry = false;      // a new place: point again
     hud(); goal();
   }
   function atDoor(town, kind) {
@@ -195,10 +198,25 @@
   const blocked = (x, y) => SOLID.has(at(x, y)) || !!personAt(x, y);
 
   /* ---------- Walking ---------- */
+  /* ---------- Pointing: hold a finger on the map and the chef follows it ---------- */
+  let point = null;              // { id, x, y, t, lead }: where the finger is on the screen
+  let hurry = false;             // run when the finger is far away, or the way is long
+  function lead() {
+    if (!point?.lead) return null;
+    const [tx, ty] = tileAt(point.x, point.y), dx = tx - me.x, dy = ty - me.y;
+    hurry = Math.hypot(dx, dy) > 3.4;
+    if (!dx && !dy) return null;
+    const way = !blocked(tx, ty) && findWay(tx, ty);      // around a house or a pond
+    if (way && way.length && way.length < 30) return way[0];
+    const h = dx < 0 ? 'left' : 'right', v = dy < 0 ? 'up' : 'down', free = d => !blocked(me.x + DIRS[d][0], me.y + DIRS[d][1]);
+    const [a, b] = Math.abs(dx) > Math.abs(dy) ? [h, v] : [v, h], other = b === h ? dx : dy;
+    return free(a) || !other || !free(b) ? a : b;
+  }
+
   function walk(dt) {
     if (trans && trans.t < trans.half * 1.75) return;      // wait until the chef can be seen
     if (me.moving > 0) {
-      const sp = (fast ? 0.15 : 0.092) * dt;
+      const sp = (fast || hurry ? 0.15 : 0.092) * dt;
       me.moving = Math.max(0, me.moving - sp);
       const [dx, dy] = DIRS[me.dir];
       me.px = me.x * T - dx * me.moving; me.py = me.y * T - dy * me.moving;
@@ -207,8 +225,10 @@
       if (busy) return;
     }
     if (busy || trans) return;
-    if (!held.length && route) { followRoute(); if (!route || busy) return; }
-    let dir = held[held.length - 1] || route?.steps.shift();
+    const led = held.length ? null : lead();
+    if (!held.length && !route && !point?.lead) hurry = false;
+    if (!held.length && !point?.lead && route) { followRoute(); if (!route || busy) return; }
+    let dir = held[held.length - 1] || led || (point?.lead ? null : route?.steps.shift());
     if (!dir) return;
     // Two directions at once: when one is blocked, slide along the other.
     const free = d => !blocked(me.x + DIRS[d][0], me.y + DIRS[d][1]);
@@ -241,6 +261,7 @@
     return grass ? null : findWay(tx, ty, true);
   }
 
+  const tileAt = (fx, fy) => [Math.floor((fx * VW + view.x) / T), Math.floor((fy * VH + view.y) / T)];
   function goTo(tx, ty) {
     const ch = at(tx, ty);
     // A building: walk to its door.
@@ -252,6 +273,7 @@
     if (!blocked(tx, ty)) {
       const steps = findWay(tx, ty);
       route = steps && { steps, x: tx, y: ty };
+      hurry = pointing && steps?.length > 5;
       return;
     }
     // Something to use or someone to talk to: stand next to it, or across the counter.
@@ -264,6 +286,7 @@
       .map(s => ({ ...s, use: true, steps: findWay(s.x, s.y) })).filter(s => s.steps)
       .sort((a, b) => a.steps.length - b.steps.length);
     route = spots[0] ? { ...spots[0], x: tx, y: ty } : null;
+    hurry = pointing && route?.steps.length > 5;
   }
 
   function followRoute() {
@@ -295,12 +318,12 @@
   /* ---------- Running conversations ---------- */
   async function script(fn) {
     if (busy || trans) return;
-    busy = true; held = []; route = null;
+    busy = true; held = []; route = null; point = null; el('g-note').hidden = true;
     const mine = run;
     try { await fn(); if (G && mine === run) await checkGoals(); } catch (e) { console.warn('[game]', e); }
     if (mine !== run) return;
     closeUi(); scene = null; busy = false;
-    hud(); goal(); save();
+    hud(); goal(); save(); hint();
   }
 
   let onA = null, onB = null;
@@ -833,10 +856,10 @@
   }
 
   let noteTimer = null;
-  function note(text) {
+  function note(text, ms = 3600) {
     const box = el('g-note');
     box.textContent = text; box.hidden = false;
-    clearTimeout(noteTimer); noteTimer = setTimeout(() => { box.hidden = true; }, 3600);
+    clearTimeout(noteTimer); noteTimer = setTimeout(() => { box.hidden = true; }, ms);
   }
 
   /* Something happened: count it for the quests that want it. */
@@ -1297,8 +1320,8 @@
     let tab = 'keys';
     const pages = {
       keys: ['Controls', () => `<table class="g-keytable"><thead><tr><th></th><th>Computer</th><th>Phone</th></tr></thead><tbody>${[
-        ['Walk', `${kbd('W A S D')}<br>or click the map`, 'Push the wheel, or tap its arrows'], ['Run', `Hold ${kbd('Shift')}`, `Hold ${kbd('B')}`], ['Talk or use', `${kbd('E')} or click`, kbd('A')],
-        ['Go back', kbd('Esc'), kbd('B')], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Sound', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`],
+        ['Walk', `${kbd('W A S D')}<br>or click the map`, 'Tap a place, or hold and lead'], ['Run', `Hold ${kbd('Shift')}`, 'Point far away'], ['Talk or use', `${kbd('E')} or click`, 'Tap the person or thing'],
+        ['Go back', kbd('Esc'), 'Tap Back'], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Sound', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>${touch.matches ? `<label class="g-switch"><span>Show the wheel and the A and B buttons</span><input type="checkbox" role="switch" data-wheel ${wantsWheel() ? 'checked' : ''} /></label>` : ''}`],
       goal: ['Goals', () => cards([['seals', 'Earn the seals', 'Meet the master in each town, do the tasks, then beat the rival in a duel.'], ['quests', 'Help people', 'A <b class="g-sign">!</b> means a new quest. A <b class="g-sign ok">?</b> means you can finish one.'], ['games', 'Win the festival', 'Five Japanese seals let you enter the Grand Knife Festival in Tokyo.'], ['walk', 'See Europe', 'After Seki you can fly to Solingen, Thiers and Sheffield.']])],
       cut: ['Cutting', () => cards([['knives', '1. Choose the right knife', 'Every knife has foods it is best for. Look under My knives.'], ['stone', '2. Keep it sharp', 'Each cut dulls the edge. Use the whetstone bench in any workshop.'], ['walk', '3. Follow the red line', 'Clean cuts score more. Three perfect cuts give 5 extra points.'], ['rare', '4. Look for rare knives', '★ Shiny, ★★ Holo and ★★★ Legendary score more and stay sharp longer.']])],
       yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
@@ -1406,16 +1429,19 @@
     const veil = 1 - (now - sceneAt) / (calm.matches ? 120 : 260);
     if (veil > 0) { ctx.globalAlpha = Math.min(1, veil); ctx.fillStyle = '#1c1820'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   }
-  let sceneWas = false, sceneAt = -1e4;
+  let sceneWas = false, sceneAt = -1e4, low = SH;
   function drawWorld(now) {
     if (scene) { drawScene(now); return; }
     if (!map) return;
     const MW = map.w * T, MH = map.h * T;
     const cam = (p, size, view) => Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, p + 8 - view / 2)));
-    const cx = cam(me.px, MW, VW), cy = map.room ? -20 : cam(me.py, MH, VH);      // rooms sit high, clear of the text box
+    const goal = pointing && !el('g-choice').hidden ? VW * 0.8 : VH;      // the part that stays free when choices are open
+    low += (goal - low) * (Math.abs(goal - low) < 1 || calm.matches ? 1 : 0.16);
+    const cx = cam(me.px, MW, VW), cy = map.room ? -(pointing ? Math.max(20, Math.round((low - MH) * 0.4)) : 20) : MH <= low ? cam(0, MH, low) : Math.round(Math.max(0, Math.min(MH - low, me.py + 8 - low / 2)));      // rooms sit high, clear of the text box
     view.x = cx; view.y = cy;
     ctx.drawImage(map.base[calm.matches ? 0 : Math.floor(now / 500) % 2], -cx, -cy);
-    if (route && !route.use && !map.doors[`${route.x},${route.y}`]) { const x = route.x * T - cx, y = route.y * T - cy; ctx.fillStyle = '#fbf9f4'; [[2, 2], [11, 2], [2, 13], [11, 13]].forEach(([a, b]) => ctx.fillRect(x + a, y + b, 3, 1)); [[2, 2], [13, 2], [2, 11], [13, 11]].forEach(([a, b]) => ctx.fillRect(x + a, y + b, 1, 3)); }
+    const spotAt = point?.lead ? tileAt(point.x, point.y) : route && !route.use && !map.doors[`${route.x},${route.y}`] ? [route.x, route.y] : null;
+    if (spotAt) { const x = spotAt[0] * T - cx, y = spotAt[1] * T - cy; ctx.fillStyle = '#fbf9f4'; [[2, 2], [11, 2], [2, 13], [11, 13]].forEach(([a, b]) => ctx.fillRect(x + a, y + b, 3, 1)); [[2, 2], [13, 2], [2, 11], [13, 11]].forEach(([a, b]) => ctx.fillRect(x + a, y + b, 1, 3)); }
     map.finds.forEach(([x, y], i) => {
       if (G && !G.found.includes(`${map.id}:${i}`)) { const s = Math.floor(now / 250) % 4; ctx.fillStyle = '#fff8c8'; ctx.fillRect(x * T - cx + 7, y * T - cy + 6 - (s % 2), 2, 4 + (s % 2) * 2); ctx.fillRect(x * T - cx + 6 - (s % 2), y * T - cy + 7, 4 + (s % 2) * 2, 2); }
     });
@@ -1441,12 +1467,13 @@
 
   function drawScene(now) {
     const bob = calm.matches ? 0 : Math.round(Math.sin(now / 400));
-    const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-    r(0, 0, VW, VH, '#f0e4c8');
-    for (let y = 0; y < 104; y += 8) r(0, y, VW, 4, '#e8d8b8');
-    r(0, 104, VW, 88, '#a87848'); for (let y = 104; y < VH; y += 11) r(0, y, VW, 1, '#8a5c34');
-    r(0, 102, VW, 3, '#6a4428');
-    for (let x = 0; x < VW; x += 30) { r(x + 1, 0, 28, 15, '#34558a'); r(x + 14, 0, 1, 15, '#28406a'); }
+    const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }, tall = Math.ceil(VH * SW / VW);
+    ctx.save(); ctx.scale(VW / SW, VW / SW);
+    r(0, 0, SW, tall, '#f0e4c8');
+    for (let y = 0; y < 104; y += 8) r(0, y, SW, 4, '#e8d8b8');
+    r(0, 104, SW, tall - 104, '#a87848'); for (let y = 104; y < tall; y += 11) r(0, y, SW, 1, '#8a5c34');
+    r(0, 102, SW, 3, '#6a4428');
+    for (let x = 0; x < SW; x += 30) { r(x + 1, 0, 28, 15, '#34558a'); r(x + 14, 0, 1, 15, '#28406a'); }
     const big = (img, x, y, s) => ctx.drawImage(img, x, y, img.width * s, img.height * s);
     const shadow = (x, y, w) => r(x, y, w, 5, 'rgba(60,36,24,0.3)');
     if (scene.look) { shadow(160, 112, 56); big(A.person(scene.look, 'down'), 164, 42 + bob, 3); }
@@ -1458,6 +1485,7 @@
       const colours = [[], ['#fff', '#bfe4ff'], ['#ff9ad0', '#ffe27a', '#8af0c0', '#7ac4ff', '#c49aff'], ['#ffd34a', '#fff6c8', '#ff9ad0', '#7ac4ff']][sp.tier];
       for (let i = 0; i < 8 + sp.tier * 6; i++) { const a = i * 2.4, far = 8 + age * (30 + (i % 4) * 9), s = age > 0.6 ? 1 : 2 + (i % 2); r(Math.round(124 + Math.cos(a) * far * 1.3), Math.round(84 + Math.sin(a) * far), s, s, colours[i % colours.length]); }
     }
+    ctx.restore();
   }
 
   function hud() {
@@ -1508,8 +1536,8 @@
   document.addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target, typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA';
-    // The sound sliders and switch use their own keys.
-    if (t.matches('[data-level], [data-sound]') && e.key !== 'Escape') return;
+    // Sliders and switches use their own keys.
+    if (t.matches('[data-level], [data-sound], [data-wheel]') && e.key !== 'Escape') return;
     if (e.key === 'Escape' && !soundBox.hidden) { e.preventDefault(); openSound(false); return; }
     // Leave the keys alone when something outside the game has focus.
     if (t !== document.body && !el('view-game').contains(t)) return;
@@ -1606,8 +1634,9 @@
   el('g-say').addEventListener('click', () => { if (el('g-choice').hidden && el('g-panel').hidden) button('a'); });
   const tileUnder = e => {
     const b = cv.getBoundingClientRect();
-    return [Math.floor(((e.clientX - b.left) / b.width * VW + view.x) / T), Math.floor(((e.clientY - b.top) / b.height * VH + view.y) / T)];
+    return tileAt((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
   };
+  const fingerAt = e => { const b = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(0.999, (e.clientX - b.left) / b.width)), y: Math.max(0, Math.min(0.999, (e.clientY - b.top) / b.height)) }; };
   cv.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     cv.focus({ preventScroll: true });
@@ -1616,13 +1645,40 @@
     const [x, y] = tileUnder(e);
     // People are taller than one tile: a click on the head counts too.
     if (!personAt(x, y) && personAt(x, y + 1)) goTo(x, y + 1); else goTo(x, y);
+    // Keep the finger or the button down, and the chef follows it.
+    const p = point = { id: e.pointerId, ...fingerAt(e), sx: e.clientX, sy: e.clientY, lead: false };
+    cv.setPointerCapture?.(e.pointerId);
+    setTimeout(() => { if (point === p && !route?.use && !busy) p.lead = true; }, 260);
   });
+  cv.addEventListener('pointermove', e => {
+    if (point?.id !== e.pointerId) return;
+    Object.assign(point, fingerAt(e));
+    if (!point.lead && Math.hypot(e.clientX - point.sx, e.clientY - point.sy) > 14) { point.lead = true; route = null; }
+  });
+  ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, e => { if (point?.id !== e.pointerId) return; if (point.lead) route = null; point = null; }));
   cv.addEventListener('pointermove', e => {
     if (busy || !G || e.pointerType !== 'mouse') { cv.style.cursor = 'pointer'; return; }
     const [x, y] = tileUnder(e);
     const use = personAt(x, y) || personAt(x, y + 1) || (at(x, y) === 'X' ? y < map.h && !map.room : 'gshqk~Oe'.includes(at(x, y)));
     cv.style.cursor = use ? 'pointer' : 'default';
   });
+
+  /* On a touch screen the map itself is the control: a bigger picture, no wheel. */
+  const touch = matchMedia('(pointer: coarse)');
+  const wantsWheel = () => { try { return localStorage.getItem('kj-wheel') === 'on'; } catch (e) { return false; } };
+  function fitView() {
+    pointing = touch.matches && !wantsWheel();
+    el('game').classList.toggle('point', pointing);
+    const w = cv.clientWidth, h = cv.clientHeight;
+    let nw = SW, nh = SH;
+    if (pointing && w && h) { nh = Math.min(288, Math.round(SW * h / w)); nw = Math.round(nh * w / h); if (nw < 176) { nw = 176; nh = Math.round(176 * h / w); } }
+    if (nw === VW && nh === VH) return;
+    VW = cv.width = nw; VH = cv.height = nh; low = nh;
+  }
+  new ResizeObserver(fitView).observe(cv);
+  touch.addEventListener?.('change', fitView);
+  fitView();
+  el('game').addEventListener('change', e => { if (e.target.dataset.wheel === undefined) return; try { localStorage.setItem('kj-wheel', e.target.checked ? 'on' : 'off'); } catch (x) { /* not saved */ } fitView(); });
 
   /* Start from the save, or from the title screen when there is none. */
   function load() {
@@ -1646,6 +1702,12 @@
     document.querySelectorAll('.g-cast canvas').forEach(c => c.getContext('2d').drawImage(A.person(D.towns[c.dataset.t].rival[1], 'down'), 0, 0));
   }
 
+  /* Once per device: how to walk. */
+  function hint() {
+    if (!pointing || !G || busy) return;
+    try { if (localStorage.getItem('kj-hint')) return; localStorage.setItem('kj-hint', '1'); } catch (e) { return; }
+    note('Tap where you want to go, or hold your finger on the map', 7000);
+  }
   let fontAsked = false;
   function onView() {
     const on = state.view === 'game' && !document.body.classList.contains('gated');
@@ -1660,6 +1722,7 @@
     if (!map || (G && G !== state.game)) load(); else if (!G && !busy) title0();
     lastTick = performance.now();
     requestAnimationFrame(loop);
+    hint();
     cv.focus({ preventScroll: true });
   }
   document.addEventListener('codex:view', onView);
@@ -1672,5 +1735,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); }, true);      // before app.js sends it
   setInterval(() => { if (looping && G && unsaved && !busy) save(); }, 15000);
 
-  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, playGame, challenges, foes };
+  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, view: () => view, playGame, challenges, foes };
 })();

@@ -2587,6 +2587,7 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .g-panel { position: absolute; inset: 0; z-index: 3; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; background: var(--g-paper); font-size: 0.96rem; line-height: 1.45; }
 .g-panel h3 { font: inherit; font-size: 1.3rem; margin-bottom: 0.5rem; }
 .g-panel p { margin-bottom: 0.7rem; }
+.g-panel .g-sync { font-size: 0.85rem; color: #6a5c58; margin-top: -0.4rem; }
 .g-menu { display: grid; gap: 0.45rem; margin: 0.8rem 0; }
 .g-panel .g-back, .g-go { justify-content: center; margin-top: 0.8rem; }
 .g-go, .g-title .g-menu button { background: #b8443c; color: #fff !important; justify-content: center; }

@@ -46,6 +46,7 @@
   function save() {
     if (!G) return;
     Object.assign(G, { town: map.town, room: map.room, x: me.x, y: me.y, dir: me.dir });
+    G.saves = (G.saves || 0) + 1;      // newerGame in app.js counts these and the steps
     state.game = G;
     unsaved = false;
     saveProgress();
@@ -709,6 +710,7 @@
       el('g-say').hidden = true;
       const tab = await panelChoice(`<h3>${escapeHtml(G.name)}</h3>
         <p class="g-stat">${yen(G.yen)} · ${knifeIds().length}/${capacity()} knives · ${G.seals.length}/8 seals and stamps</p>
+        <p class="g-sync">${state.user && state.sync !== 'failed' ? 'Saved to your account. Sign in on another device to continue there.' : 'Saved on this device. It goes to your account when you are online.'}</p>
         <div class="g-menu">${[['knives', 'Knives'], ['seals', 'Seals'], ['ach', 'Achievements'], ['look', 'Change look'], ['help', 'How to play'], ['new', 'Start again']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>`, 'Close');
       if (!tab) return;
       if (tab === 'look') { const r = await creator({ ...G.look }, G.name); if (r) { G.look = r.look; G.name = r.name; save(); } continue; }
@@ -1025,7 +1027,7 @@
     if (s !== G && map) load();
     onView();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); }, true);      // before app.js sends it
   setInterval(() => { if (looping && G && unsaved && !busy) save(); }, 15000);
 
   window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked };

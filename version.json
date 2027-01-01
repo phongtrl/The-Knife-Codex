@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.0.2",
+      "date": "2027-01-01",
+      "title": "Start on your phone, continue on your PC",
+      "changes": [
+        "Your progress and Knife Journey now follow you between devices without reloading, even when the app is already open on both",
+        "Progress is sent to your account right away when you lock your phone or leave the app",
+        "An older save on one device can no longer replace a newer one from another"
+      ]
+    },
+    {
       "version": "3.0.1",
       "date": "2027-01-01",
       "title": "A wheel to walk with",

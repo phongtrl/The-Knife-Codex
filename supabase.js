@@ -21,11 +21,19 @@
   }
 
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    // Let a save finish when the app is closed or the phone is locked.
+    // Browsers only allow this for small requests.
+    global: {
+      fetch: (url, options = {}) => fetch(url, document.hidden && String(options.body || '').length < 60000
+        ? { ...options, keepalive: true } : options)
+    }
   });
 
   // The redirect target for magic links / email confirmations (no hash).
   const redirectTo = window.location.href.split('#')[0];
+
+  const stamp = row => (row && Date.parse(row.updated_at)) || 0;
 
   window.SB = {
     ready: true,
@@ -91,13 +99,20 @@
     // mistaken for "this account has no save yet".
     async fetchProgress(userId) {
       const { data, error } = await client
-        .from('progress').select('data').eq('user_id', userId).maybeSingle();
+        .from('progress').select('data, updated_at').eq('user_id', userId).maybeSingle();
       if (error) { throw error; }
-      return data ? data.data : null;
+      return { data: data ? data.data : null, at: stamp(data) };
     },
-    saveProgress(userId, data) {
+    // When the save was last written, to see if another device changed it.
+    async progressStamp(userId) {
+      const { data, error } = await client
+        .from('progress').select('updated_at').eq('user_id', userId).maybeSingle();
+      if (error) { throw error; }
+      return stamp(data);
+    },
+    saveProgress(userId, data, at) {
       return client.from('progress').upsert(
-        { user_id: userId, data, updated_at: new Date().toISOString() },
+        { user_id: userId, data, updated_at: new Date(at).toISOString() },
         { onConflict: 'user_id' }
       );
     },

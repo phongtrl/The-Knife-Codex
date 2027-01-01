@@ -101,6 +101,9 @@ const state = {
   // ---- Cloud / account (Supabase) ----
   user: null,          // signed-in Supabase user, or null
   cloudReady: false,   // true once this user's cloud save was read (safe to overwrite)
+  cloudAt: 0,          // when the cloud save we last read or wrote was made
+  cloudSeen: 0,        // when we last looked at it
+  cloudForce: false,   // true after a reset: overwrite the cloud save, don't merge it
   sync: 'saving',      // 'saving' | 'synced' | 'failed'
   deviceOnly: false,   // visitor chose to continue without cloud sign-in
   displayName: '',     // public leaderboard handle
@@ -236,9 +239,11 @@ function setSync(status) {
 async function pullCloud(uid) {
   const remote = await window.SB.fetchProgress(uid);
   if (!state.user || state.user.id !== uid) return false;   // account changed meanwhile
-  mergeRemote(remote);
+  mergeRemote(remote.data);
   pruneProgress();
   state.cloudReady = true;
+  state.cloudAt = remote.at;
+  state.cloudSeen = Date.now();
   return true;
 }
 
@@ -247,15 +252,21 @@ async function pushCloud() {
   if (!state.user || !window.SB || !window.SB.ready) return false;
   const uid = state.user.id;
   try {
-    // Never overwrite a cloud save we haven't managed to read yet.
+    // Never overwrite a cloud save we haven't read: neither at the start, nor
+    // when another device saved since. When the app is being closed there is
+    // no time to look again, so a recent look is enough.
     if (!state.cloudReady) {
       if (!await pullCloud(uid)) return false;
       localStorage.setItem(storeKey(), JSON.stringify(progressPayload()));
       refreshProgressViews();
+    } else if (!state.cloudForce && !(document.hidden && Date.now() - state.cloudSeen < 60000)) {
+      if (!await takeNewer(uid)) return false;
     }
-    const saved = await window.SB.saveProgress(uid, progressPayload());
+    const at = Date.now();
+    const saved = await window.SB.saveProgress(uid, progressPayload(), at);
     if (saved.error) throw saved.error;
     if (!state.user || state.user.id !== uid) return false;
+    state.cloudAt = at; state.cloudSeen = Date.now(); state.cloudForce = false;
     const profile = await window.SB.upsertProfile(uid, {
       display_name: state.displayName || null,
       xp: state.xp,
@@ -270,6 +281,44 @@ async function pushCloud() {
     if (state.user && state.user.id === uid) setSync('failed');
     return false;
   }
+}
+
+/* If another device has saved since we last looked, merge that save in and show
+   it. Returns false when the account changed meanwhile. */
+async function takeNewer(uid) {
+  const at = await window.SB.progressStamp(uid);
+  if (!state.user || state.user.id !== uid) return false;
+  state.cloudSeen = Date.now();
+  if (at === state.cloudAt) return true;
+  const before = JSON.stringify(progressPayload()), game = state.game;
+  if (!await pullCloud(uid)) return false;
+  const after = JSON.stringify(progressPayload());
+  if (after === before) return true;
+  localStorage.setItem(storeKey(), after);
+  refreshProgressViews();
+  if (state.game !== game && state.view === 'game') toast('Continuing from your other device.');
+  return true;
+}
+
+/* Keep up with your other devices: look when you come back to the app, when
+   you open the game, and now and then while the app is on screen. */
+let looking = false;
+async function checkCloud() {
+  if (looking || document.hidden || !navigator.onLine || !state.user || !state.cloudReady || Date.now() - state.cloudSeen < 2000) return;
+  if (state.sync !== 'synced') { if (state.sync === 'failed') flushCloud(); return; }
+  looking = true;
+  try { await takeNewer(state.user.id); }
+  catch (e) { /* try again next time */ }
+  looking = false;
+}
+function watchCloud() {
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkCloud();
+    else if (state.user && state.sync === 'saving') flushCloud();     // don't wait: the phone may sleep
+  });
+  window.addEventListener('focus', checkCloud);
+  document.addEventListener('codex:view', () => { if (state.view === 'game') checkCloud(); });
+  setInterval(checkCloud, 30000);
 }
 
 /* Merge a remote payload into the current (local) state without losing local
@@ -310,11 +359,13 @@ function mergeRemote(remote) {
 }
 
 /* Two saves of the Knife Journey can't be mixed. Keep the journey that was
-   started last, and for the same journey the one that was played longest. */
+   started last, and for the same journey the one where more was done. Time is
+   no guide: a game left open on a PC would look newer than it is. */
 function newerGame(a, b) {
   if (!a || !b) return a || b || null;
   if ((a.born || 0) !== (b.born || 0)) return (a.born || 0) > (b.born || 0) ? a : b;
-  return (b.played || 0) > (a.played || 0) ? b : a;
+  const done = g => (g.saves || 0) + (g.stats?.steps || 0);
+  return done(b) > done(a) ? b : a;
 }
 
 /* ---------- Helpers ---------- */
@@ -848,7 +899,7 @@ async function resetProgress() {
   clearProgressState();
 
   // The user asked to erase the cloud save too, so don't merge it back in.
-  state.cloudReady = !!state.user;
+  state.cloudReady = state.cloudForce = !!state.user;
   saveProgress();
   const synced = state.user ? await flushCloud() : true;
   refreshProgressViews();
@@ -1133,6 +1184,7 @@ function initAuth() {
   renderLeaderboard();
   loadLeaderboard();
   if (!window.SB || !window.SB.ready) return;
+  watchCloud();
   // Retry a failed sync as soon as the connection is back.
   window.addEventListener('online', () => { if (state.user && state.sync !== 'synced') flushCloud(); });
   window.SB.onAuthChange(session => {
@@ -1152,7 +1204,7 @@ function initAuth() {
 async function onSignedIn(user) {
   clearTimeout(cloudTimer);
   state.user = user;
-  state.cloudReady = false;
+  state.cloudReady = state.cloudForce = false;
   state.sync = 'saving';
   // Reset the in-memory handle so a previous account's name can't linger.
   state.displayName = '';

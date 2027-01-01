@@ -84,7 +84,7 @@ const GameMusic = (() => {
     if (when < ac.currentTime) when = ac.currentTime + 0.05;
     while (when < ac.currentTime + 0.25) { playStep(ac, bus, song, step, when, stepLen(), shift); when += stepLen(); step++; }
   }
-  function fade() { if (bus) { const b = bus; b.gain.setTargetAtTime(0, ac.currentTime, 0.08); setTimeout(() => b.disconnect(), 700); } bus = null; }
+  function fade() { if (bus) { const b = bus; b.gain.setTargetAtTime(0, ac.currentTime, 0.16); setTimeout(() => b.disconnect(), 1000); } bus = null; }
 
   /* Play a tune, or null for silence. The same tune just carries on. */
   let want = '';
@@ -94,7 +94,7 @@ const GameMusic = (() => {
     want = key;
     if (!ac) { song = id ? songs[id] : null; shift = opts.shift || 0; tempo = opts.tempo || 1; return; }
     fade(); song = key ? songs[id] : null; shift = opts.shift || 0; tempo = opts.tempo || 1; step = 0; when = 0;
-    if (song) { bus = ac.createGain(); bus.gain.value = 1; bus.connect(gains.music); tick(); }
+    if (song) { bus = ac.createGain(); bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(1, ac.currentTime + 0.5); bus.connect(gains.music); tick(); }
   }
   /* Browsers only allow sound after a tap or a key. */
   function unlock() {
@@ -115,6 +115,7 @@ const GameMusic = (() => {
       win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.11, i === 5 ? 0.45 : 0.12, 0.055)),
       lose: () => [392, 349, 311, 262].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.16, 0.2, 0.05)),
       find: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(ac, out, 'pulse', f, t + i * 0.08, 0.25, 0.05)),
+      door: () => { tone(ac, out, 'triangle', 190, t, 0.09, 0.12, 0.6); tone(ac, out, 'triangle', 140, t + 0.13, 0.11, 0.1, 0.6); },
       count: () => tone(ac, out, 'square', 660, t, 0.1, 0.05) }[name] || (() => {}))();
   }
   return {

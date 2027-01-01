@@ -2530,8 +2530,7 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 @media (min-width: 900px) and (min-height: 1060px) { .game { width: 720px; } }
 .game button, .game input { font: inherit; color: inherit; }
 .g-screen { grid-area: screen; container-type: inline-size; position: relative; aspect-ratio: 5 / 4; background: #1c1820; border-bottom: 4px solid var(--g-ink); }
-#g-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; touch-action: none; transition: opacity 0.35s; }
-.game.fade #g-canvas { opacity: 0; }
+#g-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; touch-action: none; }
 .g-hud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; pointer-events: none; font-size: 0.85rem; }
 .g-hud span { background: var(--g-paper); border: 2px solid var(--g-ink); padding: 0.05rem 0.5rem; }
 .g-say { position: absolute; left: 6px; right: 6px; bottom: 6px; min-height: 5.1rem; padding: 0.55rem 0.9rem 0.7rem; background: var(--g-paper); border: 3px solid var(--g-ink); box-shadow: inset 0 0 0 2px var(--g-paper), inset 0 0 0 3px #b4674c; font-size: 1rem; line-height: 1.4; cursor: pointer; }
@@ -2759,4 +2758,4 @@ body:has(#view-game.is-active) .nudge { display: none; }
   .g-ab button { width: 46px; height: 46px; }
   .g-controls .g-start { font-size: 0.78rem; padding: 0.3rem 0.45rem; }
 }
-@media (prefers-reduced-motion: reduce) { .g-say.more::after { animation: none; } .g-foil, .g-foil::after { animation: none !important; } .g-foil::after { background-position: 45% 0; } .g-foil u { display: none; } .g-foil.t2::before, .g-foil.t3::before { animation: none; } #g-canvas { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .g-say.more::after { animation: none; } .g-foil, .g-foil::after { animation: none !important; } .g-foil::after { background-position: 45% 0; } .g-foil u { display: none; } .g-foil.t2::before, .g-foil.t3::before { animation: none; } }

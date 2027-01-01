@@ -158,12 +158,45 @@
     enter(town, '', x, y + 1, 'down');
   }
 
+  /* ---------- Going through doors ----------
+     The picture closes around the chef, the place changes, and it opens again
+     while the chef walks in. `fn` changes the place when nothing can be seen. */
+  let trans = null;
+  function passage(fn, half = 260) {
+    return new Promise(done => { trans = { t: 0, half: calm.matches ? 120 : half, fn, done, mid: false }; });
+  }
+  function stepPassage(dt) {
+    if (!trans) return;
+    trans.t += dt;
+    if (!trans.mid && trans.t >= trans.half) { trans.mid = true; trans.fn(); }
+    if (trans.t >= trans.half * 2.5 + 40) { const { done } = trans; trans = null; done(); }
+  }
+  /* The first step into a new place, from the doorway. */
+  function stepIn() {
+    if (calm.matches) return;
+    const [dx, dy] = DIRS[me.dir];
+    me.moving = T; me.step = 1; me.px = (me.x - dx) * T; me.py = (me.y - dy) * T;
+  }
+  function drawPassage(cx, cy) {
+    if (!trans) return;
+    const { t, half } = trans, k = Math.max(0, Math.min(1, t < half ? t / half : 1 - (t - half - 40) / (half * 1.5))), shut = k * k * (3 - 2 * k);
+    ctx.fillStyle = '#1c1820';
+    if (calm.matches) { ctx.globalAlpha = shut; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; return; }
+    const x = Math.round(me.px) + 8 - cx, y = Math.round(me.py) - cy, r = Math.hypot(Math.max(x, VW - x), Math.max(y, VH - y)) * (1 - shut);
+    for (let row = 0; row < VH; row += 2) {      // two lines at a time, for a pixel edge
+      const w = r > Math.abs(row + 1 - y) ? Math.round(Math.sqrt(r * r - (row + 1 - y) ** 2) / 2) * 2 : 0;
+      if (!w) { ctx.fillRect(0, row, VW, 2); continue; }
+      ctx.fillRect(0, row, Math.max(0, x - w), 2); ctx.fillRect(x + w, row, Math.max(0, VW - x - w), 2);
+    }
+  }
+
   const personAt = (x, y) => map.people.find(p => p.at[0] === x && p.at[1] === y);
   const at = (x, y) => map.g[y]?.[x] ?? 'X';
   const blocked = (x, y) => SOLID.has(at(x, y)) || !!personAt(x, y);
 
   /* ---------- Walking ---------- */
   function walk(dt) {
+    if (trans && trans.t < trans.half * 1.75) return;      // wait until the chef can be seen
     if (me.moving > 0) {
       const sp = (fast ? 0.15 : 0.092) * dt;
       me.moving = Math.max(0, me.moving - sp);
@@ -173,7 +206,7 @@
       arrive();
       if (busy) return;
     }
-    if (busy) return;
+    if (busy || trans) return;
     if (!held.length && route) { followRoute(); if (!route || busy) return; }
     let dir = held[held.length - 1] || route?.steps.shift();
     if (!dir) return;
@@ -248,10 +281,10 @@
   function arrive() {
     G.stats.steps++; unsaved = true;
     const ch = at(me.x, me.y), key = `${me.x},${me.y}`;
-    if (map.room && ch === 'e') { atDoor(map.town, map.room); save(); return; }
+    if (map.room && ch === 'e') { GameMusic.sound('door'); passage(() => { atDoor(map.town, map.room); stepIn(); save(); }); return; }
     const door = map.doors[key];
     if (door === 'station') { me.y += 1; me.py = me.y * T; me.dir = 'down'; script(station); return; }
-    if (door) { enter(map.town, door, 5, 5, 'up'); save(); return; }
+    if (door) { GameMusic.sound('door'); passage(() => { enter(map.town, door, 5, 5, 'up'); stepIn(); save(); }); return; }
     const f = map.finds.findIndex(([x, y]) => x === me.x && y === me.y);
     if (f >= 0 && !G.found.includes(`${map.id}:${f}`)) { script(() => findItem(f)); return; }
     if (ch === ',' && searchGrass()) return;
@@ -261,7 +294,7 @@
 
   /* ---------- Running conversations ---------- */
   async function script(fn) {
-    if (busy) return;
+    if (busy || trans) return;
     busy = true; held = []; route = null;
     const mine = run;
     try { await fn(); if (G && mine === run) await checkGoals(); } catch (e) { console.warn('[game]', e); }
@@ -1155,10 +1188,8 @@
     const cost = D.towns[to].west && !here.west ? FLIGHT : 0;
     if (G.yen < cost) { await say(`The flight costs ${yen(cost)}. The flight home is free.`, 'Station'); return; }
     G.yen -= cost;
-    el('game').classList.add('fade');
-    await wait(calm.matches ? 50 : 420);
-    atDoor(to, 'station');
-    el('game').classList.remove('fade');
+    el('g-say').hidden = true;
+    await passage(() => { atDoor(to, 'station'); stepIn(); }, 480);
     await say(`${D.towns[to].west !== here.west ? 'After a long flight, you' : 'You'} arrive in ${D.towns[to].name}. ${D.towns[to].about}`);
   }
 
@@ -1369,6 +1400,14 @@
   function draw(now) {
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#1c1820'; ctx.fillRect(0, 0, VW, VH);
+    // Kitchen and duel pictures fade in and out instead of jumping.
+    if (!!scene !== sceneWas) { sceneWas = !!scene; sceneAt = now; }
+    drawWorld(now);
+    const veil = 1 - (now - sceneAt) / (calm.matches ? 120 : 260);
+    if (veil > 0) { ctx.globalAlpha = Math.min(1, veil); ctx.fillStyle = '#1c1820'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+  }
+  let sceneWas = false, sceneAt = -1e4;
+  function drawWorld(now) {
     if (scene) { drawScene(now); return; }
     if (!map) return;
     const MW = map.w * T, MH = map.h * T;
@@ -1397,6 +1436,7 @@
     ctx.save(); ctx.translate(-cx, -cy);
     things.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
     ctx.restore();
+    drawPassage(cx, cy);
   }
 
   function drawScene(now) {
@@ -1435,13 +1475,14 @@
     if (G && map) {
       if (document.visibilityState === 'visible') G.played += dt / 1000;
       walk(dt);
+      stepPassage(dt);
     }
     draw(now);
     requestAnimationFrame(loop);
   }
 
   function button(name) {
-    if (name === 'a') { if (busy) onA?.(); else if (G && !me.moving) interact(); }
+    if (name === 'a') { if (busy) onA?.(); else if (G && !me.moving && !trans) interact(); }
     if (name === 'b' && busy) onB?.();
     if (name === 'menu' && !busy && G && !me.moving) script(menu);
   }
@@ -1571,7 +1612,7 @@
     if (e.button > 0) return;
     cv.focus({ preventScroll: true });
     if (busy) { if (!el('g-say').hidden && el('g-choice').hidden && el('g-panel').hidden) button('a'); return; }
-    if (!G || scene) return;
+    if (!G || scene || trans) return;
     const [x, y] = tileUnder(e);
     // People are taller than one tile: a click on the head counts too.
     if (!personAt(x, y) && personAt(x, y + 1)) goTo(x, y + 1); else goTo(x, y);
@@ -1585,7 +1626,7 @@
 
   /* Start from the save, or from the title screen when there is none. */
   function load() {
-    run++; busy = false; scene = null; held = []; closeUi();
+    run++; busy = false; scene = null; trans = null; held = []; closeUi();
     const s = state.game;
     if (s && !s.erased && s.look) {
       G = repair(s);

@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.3.2",
+      "date": "2027-01-01",
+      "title": "Smooth doors",
+      "changes": [
+        "Knife Journey: walk in and out of buildings with a smooth transition instead of a jump, also on the train and the plane",
+        "The music glides from one tune to the next, and kitchens and duels fade in"
+      ]
+    },
+    {
       "version": "3.3.1",
       "date": "2027-01-01",
       "title": "Sound settings",

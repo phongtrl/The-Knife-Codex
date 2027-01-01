@@ -3,6 +3,18 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.3",
+      "date": "2027-01-01",
+      "title": "Chef challenges, a new way to cut, and music",
+      "changes": [
+        "Knife Journey: slice the food yourself along a line, with your finger, the mouse or the keyboard. It splits where you cut, and clean cuts score more",
+        "Challenge other chefs in four minigames: Flying Kitchen, Fair Halves, Even Slices and Speed Cuts",
+        "8-bit music for the towns of Japan, the towns of Europe, indoors and duels. Turn it off with the note button",
+        "Clearer windows: a menu with icons, help in four short pages, and task cards that show what to do and what you get",
+        "All 21 foods are drawn in a new, smooth style for the cutting board"
+      ]
+    },
+    {
       "version": "3.2",
       "date": "2027-01-01",
       "title": "Shiny, holo and legendary knives",

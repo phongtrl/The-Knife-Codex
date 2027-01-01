@@ -1,0 +1,118 @@
+/* The Knife Journey: 8-bit background music and small sounds, made in the
+   browser from simple waves. All tunes were written for this game. */
+const GameMusic = (() => {
+  'use strict';
+  /* A tune has up to three voices and a drum line. "A4:2" is a note and how many
+     steps it lasts, "-" is a rest, "|" is only for reading. */
+  const TUNES = {
+    japan: { bpm: 92, lead: ['square', 0.055], arp: ['pulse', 0.022],
+      a: `E5:3 F5:1 E5:2 C5:2 | C5:2 A4:2 C5:1 B4:1 E5:2 | F5:2 A5:2 E5:3 C5:1 | B4:6 -:2
+          A4:2 C5:1 E5:1 F5:2 E5:2 | C5:3 B4:1 A4:2 F4:2 | E4:2 A4:2 B4:2 C5:1 B4:1 | A4:6 -:2
+          A5:3 F5:1 E5:2 F5:2 | E5:2 C5:2 A4:3 -:1 | C5:1 E5:1 F5:2 E5:1 C5:1 B4:2 | E5:6 -:2
+          F5:2 E5:1 C5:1 B4:2 A4:2 | F4:2 A4:2 C5:2 B4:2 | E5:2 C5:1 B4:1 A4:1 B4:1 G4:2 | A4:7 -:1`,
+      c: 'A3 E4 A4 E4 C4 E4 A4 E4|F3 C4 F4 C4 A3 C4 F4 C4|D3 A3 D4 A3 F3 A3 D4 A3|E3 B3 E4 B3 G3 B3 E4 B3|A3 E4 A4 E4 C4 E4 A4 E4|F3 C4 F4 C4 A3 C4 F4 C4|E3 B3 E4 B3 G3 B3 E4 B3|A3 E4 A4 E4 C4 E4 A4 E4',
+      b: 'A2:3 E3:1 A2:4|F2:3 C3:1 F2:4|D2:3 A2:1 D2:4|E2:3 B2:1 E2:4|A2:3 E3:1 A2:4|F2:3 C3:1 F2:4|E2:3 B2:1 E2:4|A2:3 E3:1 A2:4', d: 'k---h---k-h-h---' },
+    west: { bpm: 126, lead: ['pulse', 0.05], arp: ['square', 0.02],
+      a: `G4:2 C5:2 E5:2 | D5:3 C5:1 B4:2 | C5:2 A4:2 F4:2 | G4:6 | E5:2 F5:2 G5:2 | A5:3 G5:1 E5:2 | F5:2 D5:2 B4:2 | C5:5 -:1
+          G5:3 E5:1 C5:2 | A5:3 F5:1 C5:2 | G5:2 E5:2 C5:2 | D5:6 | E5:2 D5:1 C5:1 A4:2 | F4:2 A4:2 C5:2 | B4:2 D5:2 G4:2 | C5:5 -:1`,
+      c: 'C3 - E4 G4 E4 G4|G2 - D4 G4 D4 G4|F2 - C4 F4 C4 F4|G2 - B3 D4 B3 D4|C3 - E4 G4 E4 G4|F2 - C4 F4 C4 F4|G2 - B3 F4 B3 F4|C3 - E4 G4 E4 G4',
+      b: 'C2:2 -:4|G2:2 -:4|F2:2 -:4|G2:2 -:4|C2:2 -:4|F2:2 -:4|G2:2 -:4|C2:2 -:4', d: 'k-h-h-' },
+    room: { bpm: 72, lead: ['triangle', 0.1], arp: ['pulse', 0.016],
+      a: 'A4:4 C5:2 E5:2 | D5:6 -:2 | C5:4 A4:2 G4:2 | E4:6 -:2 | G4:4 A4:2 C5:2 | D5:3 E5:1 C5:4 | A4:2 G4:2 E4:2 G4:2 | A4:7 -:1',
+      c: 'A3 E4 C4 E4 A3 E4 C4 E4|D3 A3 F3 A3 D3 A3 F3 A3|F3 C4 A3 C4 F3 C4 A3 C4|E3 B3 G3 B3 E3 B3 G3 B3|C3 G3 E3 G3 C3 G3 E3 G3|D3 A3 F3 A3 F3 C4 A3 C4|F3 C4 A3 C4 E3 B3 G3 B3|A3 E4 C4 E4 A3 E4 C4 E4',
+      b: 'A2:8|D2:8|F2:8|E2:8|C2:8|D2:4 F2:4|F2:4 E2:4|A2:8', d: '' },
+    duel: { bpm: 152, lead: ['square', 0.05], arp: ['pulse', 0.022],
+      a: `A4:1 A4:1 C5:1 D5:1 E5:2 D5:1 C5:1 | D5:2 A4:2 F4:2 A4:2 | G4:1 G4:1 B4:1 D5:1 E5:2 D5:1 B4:1 | C5:2 B4:1 G4:1 A4:3 -:1
+          A5:2 G5:1 E5:1 D5:1 E5:1 G5:2 | F5:2 D5:1 C5:1 A4:4 | G4:1 B4:1 D5:1 G5:1 F5:1 E5:1 D5:1 B4:1 | E5:2 G#4:2 B4:2 E5:2
+          A4:1 E5:1 A4:1 D5:1 A4:1 C5:1 B4:1 C5:1 | D5:2 F5:2 E5:2 D5:2 | B4:1 D5:1 G5:2 E5:1 D5:1 B4:2 | A4:6 -:2`,
+      c: 'A3 C4 E4 C4 A3 C4 E4 C4|D3 F3 A3 F3 D3 F3 A3 F3|G3 B3 D4 B3 G3 B3 D4 B3|A3 C4 E4 C4 A3 C4 E4 C4|A3 C4 E4 C4 C4 E4 G4 E4|F3 A3 C4 A3 F3 A3 C4 A3|G3 B3 D4 B3 G3 B3 D4 B3|E3 G#3 B3 G#3 E3 G#3 B3 G#3|A3 C4 E4 C4 A3 C4 E4 C4|D3 F3 A3 F3 D3 F3 A3 F3|G3 B3 D4 B3 E3 G3 B3 G3|A3 C4 E4 C4 A3 C4 E4 C4',
+      b: 'A2 A2 A3 A2 A2 A2 A3 A2|D2 D2 D3 D2 D2 D2 D3 D2|G2 G2 G3 G2 G2 G2 G3 G2|A2 A2 A3 A2 G2 G2 E2 G2|A2 A2 A3 A2 C3 C3 C2 C3|F2 F2 F3 F2 F2 F2 F3 F2|G2 G2 G3 G2 G2 G2 G3 G2|E2 E2 E3 E2 E2 E2 E3 E2|A2 A2 A3 A2 A2 A2 A3 A2|D2 D2 D3 D2 D2 D2 D3 D2|G2 G2 G3 G2 E2 E2 E3 E2|A2 A2 A3 A2 A2 E2 G2 A2', d: 'k-h-s-h-k-k-s-hh' }
+  };
+  const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const hz = (n, shift) => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 440 * 2 ** ((SEMI[m[1]] + (m[2] ? 1 : 0) + (m[3] - 4) * 12 - 9 + shift) / 12); };
+  /* [step, length, note] for every note, and how many steps there are. */
+  const read = text => { let at = 0; const notes = []; for (const w of text.replace(/\|/g, ' ').trim().split(/\s+/)) { const [n, l = 1] = w.split(':'); if (n !== '-') notes.push([at, +l, n]); at += +l; } return { notes, steps: at }; };
+  const songs = Object.fromEntries(Object.entries(TUNES).map(([id, t]) => [id, { ...t, lines: { a: read(t.a), c: read(t.c), b: read(t.b) } }]));
+
+  let ac = null, out = null, pulse = null, noise = null, timer = null, on = true;
+  let song = null, shift = 0, tempo = 1, step = 0, when = 0, bus = null;
+  try { on = localStorage.getItem('kj-music') !== 'off'; } catch (e) { /* storage may be unavailable */ }
+
+  function setup(ctx) {
+    out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+    // A thin pulse wave, the classic chip sound.
+    const n = 24, re = new Float32Array(n), im = new Float32Array(n);
+    for (let i = 1; i < n; i++) im[i] = 2 / (i * Math.PI) * Math.sin(Math.PI * i * 0.25);
+    pulse = ctx.createPeriodicWave(re, im);
+    noise = ctx.createBuffer(1, 4096, ctx.sampleRate);
+    const d = noise.getChannelData(0); let r = 1; for (let i = 0; i < d.length; i++) { r = (r * 16807) % 2147483647; d[i] = r / 1073741823 - 1; }
+  }
+  function tone(ctx, to, wave, f, t, len, vol, slide = 0) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    if (wave === 'pulse') o.setPeriodicWave(pulse); else o.type = wave;
+    o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.linearRampToValueAtTime(vol * 0.6, t + len * 0.5); g.gain.linearRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(to); o.start(t); o.stop(t + len + 0.02);
+  }
+  function hit(ctx, to, t, len, vol, low) {
+    const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    s.buffer = noise; s.loop = true; f.type = low ? 'lowpass' : 'highpass'; f.frequency.value = low ? 1800 : 6000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f); f.connect(g); g.connect(to); s.start(t); s.stop(t + len);
+  }
+  /* Everything that starts on one step (an eighth note). Drums run twice as fast. */
+  function playStep(ctx, to, s, n, t, len, sh) {
+    for (const [line, [wave, vol], cut] of [['a', s.lead, 0.92], ['c', s.arp, 0.8], ['b', ['triangle', 0.13], 0.85]]) {
+      const l = s.lines[line], k = n % l.steps;
+      for (const [at, dur, note] of l.notes) if (at === k) tone(ctx, to, wave, hz(note, sh), t, len * dur * cut, vol);
+    }
+    for (let i = 0; i < 2 && s.d; i++) { const ch = s.d[(n * 2 + i) % s.d.length], at = t + i * len / 2; if (ch === 'k') tone(ctx, to, 'triangle', 130, at, 0.11, 0.17, 0.35); if (ch === 'h') hit(ctx, to, at, 0.035, 0.018); if (ch === 's') hit(ctx, to, at, 0.11, 0.05, true); }
+  }
+  const stepLen = () => 60 / (song.bpm * tempo) / 2;
+  function tick() {
+    if (!ac || ac.state !== 'running' || !song || !on) return;
+    if (when < ac.currentTime) when = ac.currentTime + 0.05;
+    while (when < ac.currentTime + 0.25) { playStep(ac, bus, song, step, when, stepLen(), shift); when += stepLen(); step++; }
+  }
+  function fade() { if (bus) { const b = bus; b.gain.setTargetAtTime(0, ac.currentTime, 0.08); setTimeout(() => b.disconnect(), 700); } bus = null; }
+
+  /* Play a tune, or null for silence. The same tune just carries on. */
+  let want = '';
+  function play(id, opts = {}) {
+    const key = id && on ? `${id}/${opts.shift || 0}/${opts.tempo || 1}` : '';
+    if (key === want && (bus || !ac)) return;
+    want = key;
+    if (!ac) { song = id ? songs[id] : null; shift = opts.shift || 0; tempo = opts.tempo || 1; return; }
+    fade(); song = key ? songs[id] : null; shift = opts.shift || 0; tempo = opts.tempo || 1; step = 0; when = 0;
+    if (song) { bus = ac.createGain(); bus.gain.value = 1; bus.connect(out); tick(); }
+  }
+  /* Browsers only allow sound after a tap or a key. */
+  function unlock() {
+    if (!on) return;
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ac = new AC(); setup(ac); timer = setInterval(tick, 60);
+      if (song) { bus = ac.createGain(); bus.connect(out); }
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  }
+  function sound(name) {
+    if (!on || !ac || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    ({ cut: () => { hit(ac, out, t, 0.07, 0.09); tone(ac, out, 'square', 900, t, 0.06, 0.03, 0.5); },
+      perfect: () => { hit(ac, out, t, 0.07, 0.09); [1047, 1319, 1568].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.055, 0.1, 0.04)); },
+      bad: () => tone(ac, out, 'square', 180, t, 0.22, 0.06, 0.6),
+      win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.11, i === 5 ? 0.45 : 0.12, 0.055)),
+      lose: () => [392, 349, 311, 262].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.16, 0.2, 0.05)),
+      find: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(ac, out, 'pulse', f, t + i * 0.08, 0.25, 0.05)),
+      count: () => tone(ac, out, 'square', 660, t, 0.1, 0.05) }[name] || (() => {}))();
+  }
+  return {
+    play, unlock, sound, get on() { return on; },
+    toggle() { on = !on; try { localStorage.setItem('kj-music', on ? 'on' : 'off'); } catch (e) { /* not saved */ } if (!on) { fade(); want = ''; } else unlock(); return on; },
+    sleep() { if (ac?.state === 'running') ac.suspend().catch(() => {}); },
+    /* For tests: a tune as raw sound. */
+    async render(id, seconds = 20) { const c = new OfflineAudioContext(1, 22050 * seconds, 22050), old = [out, pulse, noise]; setup(c); const s = songs[id], l = 60 / s.bpm / 2; for (let n = 0; n * l < seconds; n++) playStep(c, out, s, n, n * l, l, 0); const b = await c.startRendering(); [out, pulse, noise] = old; return b.getChannelData(0); },
+    songs
+  };
+})();

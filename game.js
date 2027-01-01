@@ -27,7 +27,7 @@
   /* ---------- The save ---------- */
   function newSave(name, look) {
     return { v: 1, born: Date.now(), played: 0, name, look, town: 'sakai', room: 'forge', x: 5, y: 4, dir: 'up',
-      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, ach: [], found: [], flags: {},
+      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, games: {}, best: {}, ach: [], found: [], flags: {},
       stats: { jobs: 0, perfect: 0, shifts: 0, duels: 0, match: 0, grass: 0, earned: 0, steps: 0 } };
   }
 
@@ -371,6 +371,131 @@
     });
   }
 
+  /* ---------- The cutting board ---------- */
+  let keyMode = false, boardTier = 0;      // the last thing used was the keyboard
+  document.addEventListener('keydown', () => { keyMode = true; }, true);
+  document.addEventListener('pointerdown', () => { keyMode = false; }, true);
+  const HINT = () => (matchMedia('(pointer: fine)').matches ? 'Drag along the red line, or press Space when the blade is on it' : 'Slice along the red line with your finger');
+  /* Three cuts on one food. Resolves to { q: 0–1, perfect: 0–3 }. */
+  function slicing(label, { kind, speed, easy, tier }) {
+    const box = el('g-choice');
+    box.hidden = false; box.classList.remove('wide');
+    box.innerHTML = `<div class="g-board"><p>${escapeHtml(label)}<span>${HINT()}</span></p><div class="g-cutting"></div></div>`;
+    const b = CutBoard.dish(box.querySelector('.g-cutting'), { kind, speed, easy, calm: calm.matches, tier, keys: () => keyMode });
+    onA = () => { if (CutBoard.probe.off !== null) b.press(); };      // the first key only shows the blade
+    return b.result.then(r => { onA = null; box.hidden = true; box.innerHTML = ''; return r; });
+  }
+
+  /* ---------- Chef challenges: minigames ---------- */
+  const GAMES = {
+    flying: { name: 'Flying Kitchen', time: 30, text: 'Cut the food as it flies, through the middle. Cut three in one move for a combo. Never hit the whetstone!' },
+    halves: { name: 'Fair Halves', text: 'Cut five foods into two halves of the same size. There is no line, so trust your eye.' },
+    slices: { name: 'Even Slices', text: 'Cut three foods into slices of the same width. It gets harder each time.' },
+    speed: { name: 'Speed Cuts', time: 25, text: 'Follow as many lines as you can before the time is up. Clean cuts score more.' }
+  };
+  const KIYOMI = { skin: 1, hair: 'topknot', hairColor: 0, top: 'samue', topColor: 6, eyes: 4, face: 'determined', hat: 'band', body: 'average' };
+  const foes = () => [...[...D.japan, ...D.west].map(id => { const t = D.towns[id]; return { id, name: t.rival[0], look: t.rival[1], level: t.level, pay: t.pay, from: t.name, open: !!G.quest[id]?.on }; }),
+    { id: 'kiyomi', name: 'Kiyomi', look: KIYOMI, level: 70, pay: 3.5, from: 'the festival', open: !!G.flags.champion }].sort((a, b) => a.level - b.level);
+  const paintFoes = () => document.querySelectorAll('#g-panel canvas[data-foe]').forEach(c => { const f = foes().find(x => x.id === c.dataset.foe); c.getContext('2d').drawImage(A.person(f.look, 'down'), 0, 0); });
+  const stars = id => Object.keys(GAMES).filter(g => G.games[`${g}:${id}`]).length;
+
+  async function challenges(only = null) {
+    for (;;) {
+      let id = only;
+      if (!id) {
+        const pick = panelChoice(`<h3>Challenge a chef</h3><p>Four quick games. Only your hand and your eye count, not your knives.</p><div class="g-menu g-foes">${foes().map(f => `<button type="button" ${f.open ? `data-v="${f.id}"` : 'aria-disabled="true"'}><canvas width="16" height="24" data-foe="${f.id}"></canvas><span>${f.name}<small>${f.open ? `From ${f.from}` : f.id === 'kiyomi' ? 'Win the Grand Knife Festival first' : `Meet ${f.name} in ${f.from} first`}</small></span><em class="g-wins" title="${stars(f.id)} of 4 games won">${'★'.repeat(stars(f.id))}<i>${'★'.repeat(4 - stars(f.id))}</i></em></button>`).join('')}</div>`, 'Back');
+        paintFoes();
+        id = await pick;
+        if (!id) return;
+      }
+      const foe = foes().find(f => f.id === id);
+      for (;;) {
+        const pick = panelChoice(`<h3>You against ${foe.name}</h3><div class="g-vs"><canvas width="16" height="24" data-foe="${id}"></canvas><div><p>First win in each game: <b>${yen(prize(foe, true))}</b></p><p>After that: <b>${yen(prize(foe))}</b></p></div></div><h4>Pick a game</h4>
+          <div class="g-menu g-games">${Object.entries(GAMES).map(([g, x]) => `<button type="button" data-v="${g}"><span>${G.games[`${g}:${id}`] ? '★ ' : ''}${x.name}<small>${x.text}${G.best[g] ? ` Your best: ${G.best[g]}.` : ''}</small></span></button>`).join('')}</div>`, 'Back');
+        paintFoes();
+        let g = await pick;
+        if (!g) break;
+        while (g) g = await match(g, foe);
+      }
+      if (only) return;
+    }
+  }
+  const prize = (foe, first = false) => Math.round((first ? 500 : 150) * foe.pay / 50) * 50;
+
+  /* One game and its result. Resolves to the game to play again, or null. */
+  async function match(g, foe) {
+    const r = await playGame(g, foe);
+    if (!r) return null;
+    const key = `${g}:${foe.id}`, win = r.mine > r.foe, first = win && !G.games[key], best = r.mine > (G.best[g] || 0);
+    if (best) G.best[g] = r.mine;
+    if (win) { G.games[key] = 1; G.stats.games = (G.stats.games || 0) + 1; earn(prize(foe, first)); }
+    GameMusic.sound(win ? 'win' : 'lose');
+    save();
+    const line = win ? pick(['“How did you do that?”', '“Again! I was not ready.”', '“Beautiful hands. Well played.”']) : pick(['“You will get me next time.”', '“Close! Keep your wrist loose.”', '“Practice, practice, practice.”']);
+    const wait = panelChoice(`<h3>${win ? 'You win!' : r.mine === r.foe ? 'A draw!' : `${foe.name} wins!`}</h3><div class="g-vs"><canvas width="16" height="24" data-foe="${foe.id}"></canvas><div><p>${line}</p></div></div>
+      <ul class="g-list g-result"><li><span>${escapeHtml(G.name)}</span><em>${r.mine}</em></li><li><span>${foe.name}</span><em>${r.foe}</em></li></ul>
+      ${best ? '<p>★ Your best score so far!</p>' : ''}${win ? `<p>You receive ${yen(prize(foe, first))}.</p>` : ''}
+      <div class="g-menu"><button type="button" data-v="${g}">${win ? 'Play again' : 'Try again'}</button></div>`, 'Other games');
+    paintFoes();
+    const next = await wait;
+    if (win) { await luck(0.04, `${foe.name} hands you a long wooden box. “A good rival deserves a good knife.”`); await checkGoals(); el('g-say').hidden = true; }
+    return next;
+  }
+
+  let inGame = false;
+  function playGame(g, foe) {
+    const x = GAMES[g], p = panel(`<div class="g-arena"><div class="g-ahead"><div><b>${escapeHtml(G.name)}</b><em data-s="me">0</em></div><div class="g-clock">${x.time ? x.time : ''}</div><div><b>${foe.name}</b><em data-s="foe">0</em></div></div><div class="g-cutting"></div><button type="button" class="g-back">Give up</button></div>`);
+    p.classList.add('play'); inGame = true; music();
+    const set = (k, v) => { const e = p.querySelector(`[data-s="${k}"]`); if (e) { e.textContent = v; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } };
+    const clock = t => { const e = p.querySelector('.g-clock'); if (e && e.textContent !== String(t)) e.textContent = t; };
+    const st = CutBoard.stage(p.querySelector('.g-cutting'), { calm: calm.matches, tier: Math.max(0, ...knifeIds().map(tierOf)), dark: g === 'flying' });
+    const rough = n => n + (Math.random() + Math.random() + Math.random() - 1.5) * 12, skill = foe.level - 42;
+    return new Promise(done => {
+      let mine = 0, his = 0, start = null, over = false;
+      const end = v => { if (over) return; over = true; st.end(); p.classList.remove('play'); inGame = false; onA = onB = null; p.onclick = null; p.hidden = true; p.innerHTML = ''; music(); done(v); };
+      onB = () => end(null);
+      p.querySelector('.g-back').onclick = () => end(null);
+      const left = () => start === null ? x.time : x.time - (st.t - start);
+      const api = {
+        keys: () => keyMode, seconds: left,
+        score(n) {
+          if (over) return;
+          mine = Math.max(0, mine + n); set('me', mine); GameMusic.sound(n < 0 ? 'bad' : n >= (x.time ? (g === 'speed' ? 11 : 3) : 92) ? 'perfect' : 'cut');
+          if (!x.time) setTimeout(() => { if (!over) { his += Math.max(20, Math.min(99, Math.round(rough((g === 'halves' ? 66 : 62) + skill * 0.85)))); set('foe', his); } }, 650);
+        },
+        round: (n, of) => clock(`${n}/${of}`),
+        done: () => setTimeout(() => end({ mine, foe: his }), 500)
+      };
+      const goal = Math.max(20, Math.round(rough(g === 'flying' ? 42 + skill * 1.9 : 110 + skill * 4)));
+      const watch = setInterval(() => {
+        if (over || !st.cv.isConnected) { clearInterval(watch); return; }
+        if (start === null || !x.time) return;
+        const t = left(); clock(Math.max(0, Math.ceil(t)));
+        const due = Math.min(goal, Math.floor(goal * Math.min(1, (x.time - t) / x.time) ** 1.06));
+        if (due - his >= 3 || (t <= 0 && due > his)) { his = due; set('foe', his); }
+        if (t <= 0) { clearInterval(watch); his = goal; set('foe', his); st.onMove = st.onStroke = null; st.key = null; st.say('Time!', st.w / 2, st.h / 2, '#ffe05a', 40); setTimeout(() => end({ mine, foe: his }), 1000); }
+      }, 100);
+      let n = 3;
+      const count = () => {
+        if (over) return;
+        if (n) { st.say(String(n--), st.w / 2, st.h / 2 + 20, '#ffffff', 56); GameMusic.sound('count'); setTimeout(count, calm.matches ? 300 : 700); return; }
+        start = st.t; CutBoard.games[g](st, api);
+      };
+      count();
+      onA = () => { if (CutBoard.probe.off !== null) st.key?.(); };
+    });
+  }
+
+  /* ---------- Music ---------- */
+  function music() {
+    if (!looping || document.hidden) { GameMusic.play(null); return; }
+    if (inGame || scene?.kind === 'duel') { GameMusic.play('duel'); return; }
+    if (!map) return;
+    if (map.room || !G) { GameMusic.play(G ? 'room' : 'japan'); return; }
+    const own = { sakai: [0, 1], echizen: [-3, 0.9], seki: [2, 1.05], sanjo: [-5, 0.84], tokyo: [3, 1.18], solingen: [0, 1], thiers: [-2, 0.92], sheffield: [2, 1.1] }[map.town];
+    GameMusic.play(map.t.west ? 'west' : 'japan', { shift: own[0], tempo: own[1] });
+  }
+
   /* ---------- Sharpening ---------- */
   async function strokes(speed) {
     const words = { 1: 'Perfect angle!', 0.7: 'Good stroke.', 0.3: 'A little off.', 0: 'The angle slipped.' };
@@ -436,15 +561,15 @@
     const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back });
     if (!id) return null;
     const m = D.knives[id].m[tag] || 0, sharp = G.knives[id], rare = D.rarity[tierOf(id)];
-    const time = await meter(`${knifeName(id)}: cut in one clean move`, { speed, zone: rare.zone, button: 'Cut!' });
+    const { q, perfect } = await slicing(knifeName(id), { kind: food.icon, speed, easy: rare.zone / D.rarity[0].zone, tier: tierOf(id) });
     G.knives[id] = Math.max(5, sharp - rare.wear - (m === 0 ? 8 : 0));
     if (m === 3) G.stats.match++;
     track('cut', { tag, id: D.base(id), m });
-    const pts = Math.round([10, 45, 65, 80][m] * (0.5 + sharp / 200) + time * 20) + (m ? rare.points : 0);
+    const pts = Math.round([9, 40, 58, 72][m] * (0.5 + sharp / 200) + q * 30) + (m ? rare.points : 0) + (perfect === 3 ? 5 : 0);
     if (scene && m && tierOf(id)) scene.spark = { from: performance.now(), tier: tierOf(id) };
-    return { pts, m, id, sharp };
+    return { pts, m, id, sharp, perfect };
   }
-  const verdict = ({ m, sharp, id }) => (m === 3 ? 'A perfect match! It glides through.' : m === 2 ? 'A good choice. Clean work.' : m === 1 ? 'It works, but another knife would suit this better.' : `${tierOf(id) === 3 ? '' : 'A '}${knifeName(id)} is the wrong knife for this.`)
+  const verdict = ({ m, sharp, id, perfect }) => (perfect === 3 ? 'Three perfect cuts: +5! ' : '') + (m === 3 ? 'A perfect match! It glides through.' : m === 2 ? 'A good choice. Clean work.' : m === 1 ? 'It works, but another knife would suit this better.' : `${tierOf(id) === 3 ? '' : 'A '}${knifeName(id)} is the wrong knife for this.`)
     + (m && tierOf(id) ? ` ${D.rarity[tierOf(id)].name} boost: +${D.rarity[tierOf(id)].points}!` : '')
     + (sharp < 35 ? ' The edge is very dull!' : '');
   const newFood = tag => { const [name, icon] = pick(D.foods[tag]); return { tag, name, icon }; };
@@ -561,11 +686,14 @@
       } else await say(`Welcome to ${t.name}${t.kanji ? ` (${t.kanji})` : ''}. ${t.about}`, p.name);
       await say(t.task, p.name);
       q.on = true;
+      el('g-say').hidden = true;
+      await taskCard(town);
       return;
     }
     if (!q.won) {
       const open = needs(town).filter(x => !x.done);
-      await say(open.length ? `Still to do: ${open.map(x => x.text.toLowerCase()).join(', ')}.` : `You are ready. ${t.rival[0]} is waiting outside.`, p.name);
+      await say(open.length ? 'You still have work to do. Here is your list.' : `You are ready. ${t.rival[0]} is waiting outside.`, p.name);
+      if (open.length) { el('g-say').hidden = true; await taskCard(town); }
       return;
     }
     if (!G.seals.includes(town)) {
@@ -588,8 +716,7 @@
     const foes = [['Ren', 61], ['Sumire', 65], ['Champion Kiyomi', 69]];
     for (let i = 0; i < 3; i++) {
       const [name, level] = foes[i];
-      const look = i === 0 ? D.towns.sakai.rival[1] : i === 1 ? D.towns.tokyo.rival[1]
-        : { skin: 1, hair: 'topknot', hairColor: 0, top: 'samue', topColor: 6, eyes: 4, face: 'determined', hat: 'band', body: 'average' };
+      const look = i === 0 ? D.towns.sakai.rival[1] : i === 1 ? D.towns.tokyo.rival[1] : KIYOMI;
       const foods = [['veg', 'onion', 'herb', 'daikon'], ['sashimi', 'eel', 'tuna', 'noodle'], ['tuna', 'daikon', 'meat', 'sashimi', 'fish']][i];
       if (!await duel(name, look, foods, i === 2 ? 4 : 3, level)) {
         await say('So close! Sharpen up and come back. The festival will wait for you.', p.name);
@@ -618,7 +745,9 @@
     if (await parcel(p)) return;
     if (q.won) {
       if (await favours(p)) return;
-      if (await ask('Want a rematch? The winner gets a small prize.', p.name, ['Duel again'], 'No thanks') === null) return;
+      const again = await ask('Want a rematch? The winner gets a small prize.', p.name, ['Duel again', 'Play a minigame'], 'No thanks');
+      if (again === null) return;
+      if (again === 1) { el('g-say').hidden = true; await challenges(town); return; }
       if (await duel(p.name, p.look, t.foods, 3, t.level + 3)) { const n = Math.round(t.prize * 0.25 / 50) * 50; earn(n); await say(`You win ${yen(n)}.`); }
       await checkGoals();
       return;
@@ -757,7 +886,8 @@
     G.q[q.id] = 0;
     if (onTheSpot(q)) { await attempt(q, p); return true; }
     if (ready(q)) { await say(q.thanks, p.name); await finish(q); return true; }
-    await say(`New quest: ${q.name}!\n${goalText(q)}.`);
+    el('g-say').hidden = true;
+    await questCard(q);
     return p.role !== 'kitchen';
   }
 
@@ -825,7 +955,7 @@
   async function questList() {
     let tab = 'now', keep = 0;
     for (;;) {
-      const tabs = `<h3>Quests: ${questsDone()} of ${questsAll()}</h3><div class="g-tabs">${[['now', 'Now'], ['all', 'All quests']].map(([v, l]) => `<button type="button" data-v="tab:${v}" aria-pressed="${tab === v}">${l}</button>`).join('')}</div>`;
+      const tabs = `<h3>Quests</h3><div class="g-sum"><b>Done</b><em>${questsDone()} of ${questsAll()}</em>${fill(questsDone(), questsAll())}</div><div class="g-tabs">${[['now', 'Now'], ['all', 'All quests']].map(([v, l]) => `<button type="button" data-v="tab:${v}" aria-pressed="${tab === v}">${l}</button>`).join('')}</div>`;
       let html;
       if (tab === 'now') {
         const list = D.quests.filter(active).sort((a, b) => ready(b) - ready(a)), next = STORY.map(story).filter(s => s.open && !s.done);
@@ -842,7 +972,7 @@
         }).join('') + group('Long quests', D.long.map(q => { const done = G.q[q.id] === -1, n = Math.min(q.goal, q.now(G)); return questRow({ name: q.name, done, yen: q.yen, part: n / q.goal, text: `${q.text}${done ? '' : ` (${n.toLocaleString('en')}/${q.goal.toLocaleString('en')})`}` }); }), D.long.filter(q => G.q[q.id] === -1).length, false);
       }
       const wait = panelChoice(tabs + html, 'Back');
-      el('g-panel').scrollTop = keep; keep = 0;
+      document.querySelector('#g-panel .g-body').scrollTop = keep; keep = 0;
       const v = await wait;
       if (!v) return;
       if (v.startsWith('tab:')) tab = v.slice(4);
@@ -859,7 +989,7 @@
     if (id in G.rare) G.rare[id] = 0;      // still counts as found
     hud();
   }
-  const boostText = tier => { const r = D.rarity[tier]; return `+${r.points} points per cut, stays sharp longer and has a wider green zone.`; };
+  const boostText = tier => { const r = D.rarity[tier]; return `+${r.points} points per cut, stays sharp longer and is easier to keep on the line.`; };
 
   /* A chance to find a rare knife. It grows each time nothing turns up, and the
      very first one comes soon. */
@@ -882,9 +1012,9 @@
   /* Show a rare knife and make room for it. */
   async function gain(id, bought = false) {
     const d = D.knives[id], name = D.rarity[d.tier].name, plain = D.rarity[0], r = D.rarity[d.tier];
-    const html = buttons => `<div class="g-find t${d.tier}"><p>${d.tier === 3 ? 'A legendary knife!' : d.tier === 2 ? 'A holo knife!' : 'A shiny knife!'}</p>${knifeImg(id, 128)}<h3>${nameTag(id)}</h3>
+    const html = buttons => `<h3>${d.tier === 3 ? 'A legendary knife!' : d.tier === 2 ? 'A holo knife!' : 'A shiny knife!'}</h3><div class="g-find t${d.tier}">${knifeImg(id, 128)}<h3>${nameTag(id)}</h3>
       <p>${escapeHtml(d.story || `Best for ${bestFor(id)}, like every ${knifeName(d.base).toLowerCase()}. But look at that steel!`)}</p>
-      <ul class="g-list"><li><span>Points per cut</span><em>+${r.points}</em></li><li><span>Edge lost per cut</span><em>${r.wear}% <small>(usually ${plain.wear}%)</small></em></li><li><span>Green zone</span><em>${Math.round((r.zone / plain.zone - 1) * 100)}% wider</em></li></ul>
+      <ul class="g-list"><li><span>Points per cut</span><em>+${r.points}</em></li><li><span>Edge lost per cut</span><em>${r.wear}% <small>(usually ${plain.wear}%)</small></em></li><li><span>Room for error</span><em>+${Math.round((r.zone / plain.zone - 1) * 100)}%</em></li></ul>
       <div class="g-menu">${buttons.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div></div>`;
     for (;;) {
       if (knifeIds().length < capacity()) { await panelChoice(html([['ok', 'Put it in my roll']]), ''); break; }
@@ -895,15 +1025,16 @@
     }
     G.rare[id] = 1;
     G.knives[id] = Math.max(70, cap());
+    GameMusic.sound('find');
     if (!bought) note(`${knifeName(id)} is in your roll`);
   }
 
   function rareList() {
     const n = Object.keys(G.rare).length, townOf = id => Object.keys(D.townLegend).find(t => D.townLegend[t] === id);
-    return `<h3>Rare knives: ${n} of ${D.bases.length * 3}</h3>
-      <p>A rare knife cuts the same foods as a plain one, but better. You may find one after a won duel, a good shift, a perfect sharpening or a meal for a traveller. Every shop also has one find a day.</p>
-      <ul class="g-list">${[1, 2, 3].map(t => `<li><span><b class="g-stars t${t}">${'★'.repeat(t)}</b> ${D.rarity[t].name}<small>${boostText(t)}</small></span></li>`).join('')}</ul>
-      <h4>Your finds</h4><ul class="g-list">${D.bases.map(id => {
+    return `<h3>Rare knives</h3><div class="g-sum"><b>Found</b><em>${n} of ${D.bases.length * 3}</em>${fill(n, D.bases.length * 3)}</div>
+      <h4>Three kinds</h4><ul class="g-list">${[1, 2, 3].map(t => `<li><span><b class="g-stars t${t}">${'★'.repeat(t)}</b> ${D.rarity[t].name}<small>${boostText(t)}</small></span></li>`).join('')}</ul>
+      <h4>Where to find them</h4>${cards([['games', 'By luck', 'After a won duel, a good shift, a perfect sharpening or a meal for a traveller.'], ['yen', 'In the shops', 'Every shop has one rare find a day.'], ['quests', 'From the masters', 'Finish every quest in a town to get its legend.']])}
+      <h4>Your collection</h4><ul class="g-list">${D.bases.map(id => {
         const got = [1, 2, 3].filter(t => `${id}+${t}` in G.rare), top = got[got.length - 1], town = townOf(id);
         const legend = got.includes(3) ? D.knives[`${id}+3`].name : town ? `Legend: finish every quest in ${D.towns[town].name}` : 'Legend: ???';
         return `<li class="${top ? 'on' : 'todo'}">${top ? knifeImg(`${id}+${top}`) : `<i class="g-dark">${knifeImg(id)}</i>`}<span>${escapeHtml(knifeName(id))}<small>${legend}</small></span><em class="g-pips">${[1, 2, 3].map(t => `<b class="g-stars t${got.includes(t) ? t : 0}" title="${D.rarity[t].name}${got.includes(t) ? ': found' : ''}">★</b>`).join('')}</em></li>`;
@@ -1054,40 +1185,118 @@
     return p;
   }
 
+  /* Small pixel icons: # is ink, + the colour, - a light spot. */
+  const ICONS = {
+    quests: ['#d8a24a', '.#########.', '#-+++++++-#', '.#+#####+#.', '.#+++++++#.', '.#+#####+#.', '.#+++++++#.', '.#+####++#.', '.#+++++++#.', '#-+++++++-#', '.#########.'],
+    games: ['#f2b632', '..#######..', '###+++++###', '#.#-++++#.#', '#.#-++++#.#', '.##-++++##.', '...#+++#...', '....#+#....', '....#+#....', '...#+++#...', '..#######..'],
+    knives: ['#dfe6ec', '.........##', '........#-#', '.......#-+#', '......#-+#.', '.....#-+#..', '....#-+#...', '...##+#....', '..####.....', '.###.......', '##.........'],
+    rare: ['#c874d8', '.....#.....', '....#-#....', '....#-#....', '#####-+####', '.#--+++++#.', '..#-++++#..', '...#+++#...', '..#++#++#..', '..#+#.#+#..', '..##...##..'],
+    seals: ['#d8483c', '...#####...', '..#+++++#..', '.#+--+--+#.', '#++-+++-++#', '#++-----++#', '#++++-++++#', '#++-----++#', '.#+++-+++#.', '..#+++++#..', '...#####...'],
+    ach: ['#4f94d0', '###.....###', '#+##...##+#', '.#+##.##+#.', '..#+###+#..', '...#####...', '..#-+++#...', '..#-+++#...', '..#++++#...', '...####....', '...........'],
+    look: ['#e8b488', '..#######..', '.#########.', '.##+++++##.', '.#+#+++#+#.', '.#+++++++#.', '.#+#+++#+#.', '.#++###++#.', '..#+++++#..', '...#####...', '...........'],
+    help: ['#5ab07a', '..#######..', '.#+-----+#.', '#+--+++--+#', '#+++++--++#', '#++++--+++#', '#++++--+++#', '#+++++++++#', '#++++--+++#', '.#+++++++#.', '..#######..'],
+    new: ['#9a8c80', '...#####.#.', '..#+++++##.', '.#+###+++#.', '.#+#.####..', '.#+#.......', '.#+#....#..', '.#+#...#+#.', '.#++###++#.', '..#+++++#..', '...#####...'],
+    walk: ['#5ab07a', '.....#.....', '....#+#....', '...#+++#...', '..##+#+##..', '.#++#-#++#.', '..##+#+##..', '...#+++#...', '....#+#....', '.....#.....', '...........'],
+    yen: ['#f2b632', '...#####...', '..#+++++#..', '.#+#+++#+#.', '#+++#+#+++#', '#++#####++#', '#++++#++++#', '#++#####++#', '.#+++#+++#.', '..#+++++#..', '...#####...'],
+    stone: ['#a8b4c0', '...........', '..########.', '.#------##.', '#------#+#.', '########+#.', '#++++++#+#.', '#++++++#+#.', '#++++++##..', '########...', '...........']
+  };
+  const iconCache = {};
+  function icon(id) {
+    if (!iconCache[id]) {
+      const [col, ...rows] = ICONS[id], c0 = A.canvas(11, 10), c = c0.getContext('2d');
+      rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { c.fillStyle = ch === '#' ? '#2b2430' : ch === '-' ? '#fff6e0' : col; c.fillRect(x, y, 1, 1); } }));
+      iconCache[id] = c0.toDataURL();
+    }
+    return `<img class="g-icon" src="${iconCache[id]}" alt="" />`;
+  }
+  const tile = (v, name, text, off = false) => `<button type="button" class="g-tile${off ? ' quiet' : ''}" data-v="${v}">${icon(v)}<span>${name}<small>${text}</small></span></button>`;
+  const fill = (now, goal) => `<i class="g-bar"><u style="width:${Math.round(Math.min(1, now / goal) * 100)}%"></u></i>`;
+
   async function menu() {
     for (;;) {
       el('g-say').hidden = true;
-      const tab = await panelChoice(`<h3>${escapeHtml(G.name)}</h3>
-        <p class="g-stat">${yen(G.yen)} · ${knifeIds().length}/${capacity()} knives · ${G.seals.length}/8 seals and stamps</p>
-        <p class="g-sync">${state.user && state.sync !== 'failed' ? 'Saved to your account. Sign in on another device to continue there.' : 'Saved on this device. It goes to your account when you are online.'}</p>
-        <div class="g-menu">${[['quests', `Quests: ${questsDone()} of ${questsAll()}`], ['knives', 'Knives'], ['rare', `Rare knives: ${Object.keys(G.rare).length} of ${D.bases.length * 3}`], ['seals', 'Seals'], ['ach', 'Achievements'], ['look', 'Change look'], ['help', 'How to play'], ['new', 'Start again']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>`, 'Close');
+      const wait = panelChoice(`<h3>Menu</h3>
+        <div class="g-me"><canvas width="16" height="24"></canvas><div><b>${escapeHtml(G.name)}</b><strong>${yen(G.yen)}</strong>
+          <small>${state.user && state.sync !== 'failed' ? '✓ Saved to your account' : 'Saved on this device. It goes to your account when you are online'}</small></div></div>
+        <div class="g-tiles">
+          ${tile('quests', 'Quests', `${questsDone()} of ${questsAll()} done`)}
+          ${tile('games', 'Challenge a chef', `${Object.keys(G.games).length} of 36 won`)}
+          ${tile('knives', 'My knives', `${knifeIds().length} of ${capacity()} in the roll`)}
+          ${tile('rare', 'Rare knives', `${Object.keys(G.rare).length} of ${D.bases.length * 3} found`)}
+          ${tile('seals', 'Seals', `${G.seals.length} of 8`)}
+          ${tile('ach', 'Achievements', `${G.ach.length} of ${D.achievements.length}`)}
+          ${tile('look', 'Change look', 'Name, hair, clothes')}
+          ${tile('help', 'How to play', 'Controls and tips')}
+        </div>
+        <div class="g-tiles one">${tile('new', 'Start again', 'Erase this journey and begin a new one', true)}</div>`, 'Back to the game');
+      document.querySelector('.g-me canvas').getContext('2d').drawImage(A.person(G.look, 'down'), 0, 0);
+      const tab = await wait;
       if (!tab) return;
       if (tab === 'quests') { await questList(); continue; }
+      if (tab === 'games') { await challenges(); continue; }
+      if (tab === 'help') { await help(); continue; }
       if (tab === 'look') { const r = await creator({ ...G.look }, G.name); if (r) { G.look = r.look; G.name = r.name; save(); } continue; }
       if (tab === 'new') {
-        const ok = await panelChoice('<h3>Start again?</h3><p>This erases your journey: knives, money, seals and achievements in the game. Your Codex progress is not touched.</p><div class="g-menu"><button type="button" data-v="yes">Erase and start again</button></div>', 'Keep my journey');
+        const ok = await panelChoice(`<h3>Start again?</h3><p>This erases your journey:</p>${cards([['knives', 'All your knives, rolls and stones', ''], ['yen', `Your ${yen(G.yen)}`, ''], ['quests', 'Your seals, quests and achievements', '']])}<p>Your Codex progress and XP are not touched.</p><div class="g-menu"><button type="button" class="g-danger" data-v="yes">Erase and start again</button></div>`, 'Keep my journey');
         if (ok === 'yes') { G = null; state.game = { v: 1, born: Date.now(), erased: true, played: 0 }; saveProgress(); load(); return; }
         continue;
       }
+      const achRow = a => `<li class="${G.ach.includes(a.id) ? 'on' : 'todo'}"><span>${G.ach.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></span><em>${yen(a.yen)}</em></li>`;
       await panelChoice({
-        knives: () => `<h3>${D.rolls[G.roll].name}: ${knifeIds().length} of ${capacity()}</h3><ul class="g-list">${knifeIds().map(id => `<li>${knifeImg(id)}<span>${nameTag(id)}<small>Best for ${bestFor(id)}</small></span>${sharpBar(G.knives[id])}</li>`).join('')}</ul><p>Stones: ${G.stones.slice().sort((a, b) => a - b).join(', ')}. Your knives can reach ${cap()}%.</p>`,
+        knives: () => `<h3>My knives</h3><div class="g-sum"><b>${D.rolls[G.roll].name}</b><em>${knifeIds().length} of ${capacity()}</em>${fill(knifeIds().length, capacity())}</div>
+          <h4>In the roll</h4><ul class="g-list">${knifeIds().map(id => `<li>${knifeImg(id)}<span>${nameTag(id)}<small>Best for ${bestFor(id)}</small></span><div class="g-edge">${Math.round(G.knives[id])}%${sharpBar(G.knives[id])}</div></li>`).join('')}</ul>
+          <h4>Whetstones</h4><div class="g-chips">${D.stones.map(s => `<b class="${G.stones.includes(s.id) ? 'on' : ''}">${s.id}</b>`).join('')}</div><p>With these stones your knives can reach ${cap()}%.</p>`,
         rare: rareList,
-        seals: () => `<h3>Seals and stamps</h3><ul class="g-seals">${[...D.japan, ...D.west].map(id => { const t = D.towns[id], on = G.seals.includes(id); return `<li class="${on ? 'on' : ''}"><b lang="${t.kanji ? 'ja' : 'en'}">${on ? t.kanji || t.name[0] : '?'}</b>${t.name}</li>`; }).join('')}</ul>`,
-        ach: () => `<h3>Achievements: ${G.ach.length} of ${D.achievements.length}</h3><ul class="g-list">${D.achievements.map(a => `<li class="${G.ach.includes(a.id) ? 'on' : 'todo'}"><span>${G.ach.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></span><em>${yen(a.yen)}</em></li>`).join('')}</ul>`,
-        help: () => `<h3>How to play</h3><ul class="g-help"><li><b>Move:</b> WASD or arrow keys, the wheel (push the knob, or tap its arrows), or click the map. Hold Shift (B) to run.</li><li><b>Talk and use:</b> E, Enter or Space (A), or click a person, a building or the stones. <b>Back:</b> Esc or Q (B). <b>Menu:</b> M.</li><li><b>Quests:</b> people with a ! have a quest, and a ? means you can hand one in. Tap the goal line or press J for the list.</li><li><b>Earn money:</b> sharpen at the whetstone bench, work kitchen shifts, win duels, and cook for travellers in tall grass.</li><li><b>Cut well:</b> choose the right knife, keep it sharp, and stop the pin in the green zone.</li><li><b>Rare knives:</b> Shiny ★, Holo ★★ and Legendary ★★★ knives score more and stay sharp longer.</li><li><b>Carry more:</b> shops sell bigger rolls. Better stones make your knives sharper.</li><li>The game saves by itself, and to your account when you are signed in.</li></ul>`
+        seals: () => `<h3>Seals and stamps</h3>${[['Japan', D.japan, 'Earn all five to enter the Grand Knife Festival.'], ['Europe', D.west, 'Side trips. Fly from any station after Seki.']].map(([name, ids, text]) => `<h4>${name}: ${ids.filter(id => G.seals.includes(id)).length} of ${ids.length}</h4><p>${text}</p><ul class="g-seals">${ids.map(id => { const t = D.towns[id], on = G.seals.includes(id); return `<li class="${on ? 'on' : ''}"><b lang="${t.kanji ? 'ja' : 'en'}">${on ? t.kanji || t.name[0] : '?'}</b>${t.name}</li>`; }).join('')}</ul>`).join('')}`,
+        ach: () => { const got = D.achievements.filter(a => G.ach.includes(a.id)), rest = D.achievements.filter(a => !G.ach.includes(a.id)); return `<h3>Achievements</h3><div class="g-sum"><b>Done</b><em>${got.length} of ${D.achievements.length}</em>${fill(got.length, D.achievements.length)}</div>${rest.length ? `<h4>Still to do</h4><ul class="g-list">${rest.map(achRow).join('')}</ul>` : ''}${got.length ? `<h4>Done</h4><ul class="g-list">${got.map(achRow).join('')}</ul>` : ''}`; }
       }[tab](), 'Back');
     }
   }
 
-  let panelTop = 0;      // how far the last panel was scrolled
-  function panelChoice(html, back) {
-    const p = panel(`${html}${back ? `<button type="button" class="g-back" data-v="">${back}</button>` : ''}`);
+  /* Short advice as cards: [icon, title, text]. */
+  const cards = list => `<ul class="g-cards">${list.map(([i, name, text]) => `<li>${icon(i)}<span><b>${name}</b>${text ? `<small>${text}</small>` : ''}</span></li>`).join('')}</ul>`;
+  const kbd = s => s.split(' ').map(k => `<kbd>${k}</kbd>`).join('');
+  async function help() {
+    let tab = 'keys';
+    const pages = {
+      keys: ['Controls', () => `<table class="g-keytable"><thead><tr><th></th><th>Computer</th><th>Phone</th></tr></thead><tbody>${[
+        ['Walk', `${kbd('W A S D')}<br>or click the map`, 'Push the wheel, or tap its arrows'], ['Run', `Hold ${kbd('Shift')}`, `Hold ${kbd('B')}`], ['Talk or use', `${kbd('E')} or click`, kbd('A')],
+        ['Go back', kbd('Esc'), kbd('B')], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Music', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`],
+      goal: ['Goals', () => cards([['seals', 'Earn the seals', 'Meet the master in each town, do the tasks, then beat the rival in a duel.'], ['quests', 'Help people', 'A <b class="g-sign">!</b> means a new quest. A <b class="g-sign ok">?</b> means you can finish one.'], ['games', 'Win the festival', 'Five Japanese seals let you enter the Grand Knife Festival in Tokyo.'], ['walk', 'See Europe', 'After Seki you can fly to Solingen, Thiers and Sheffield.']])],
+      cut: ['Cutting', () => cards([['knives', '1. Choose the right knife', 'Every knife has foods it is best for. Look under My knives.'], ['stone', '2. Keep it sharp', 'Each cut dulls the edge. Use the whetstone bench in any workshop.'], ['walk', '3. Follow the red line', 'Clean cuts score more. Three perfect cuts give 5 extra points.'], ['rare', '4. Look for rare knives', '★ Shiny, ★★ Holo and ★★★ Legendary score more and stay sharp longer.']])],
+      yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
+    };
+    for (;;) {
+      const v = await panelChoice(`<h3>How to play</h3><div class="g-tabs four">${Object.entries(pages).map(([id, [l]]) => `<button type="button" data-v="${id}" aria-pressed="${id === tab}">${l}</button>`).join('')}</div>${pages[tab][1]()}`, 'Back');
+      if (!v) return;
+      tab = v;
+    }
+  }
+
+  /* What a master wants, as a list you can tick off. */
+  async function taskCard(town) {
+    const t = D.towns[town], q = G.quest[town] || {}, steps = [...needs(town), { text: `Beat ${t.rival[0]} in a duel`, done: !!q.won }, { text: `Come back to ${t.master[0]} in the workshop`, done: false }];
+    await panelChoice(`<h3>Your tasks in ${t.name}</h3><ol class="g-steps">${steps.map(s => `<li class="${s.done ? 'on' : ''}"><span>${escapeHtml(s.text)}</span></li>`).join('')}</ol>
+      <h4>Reward</h4>${cards([['seals', `The ${t.west ? 'stamp' : 'seal'} of ${t.name}`, ''], ['yen', yen(t.prize), 'When you win the duel'], ...(t.gift ? [['stone', `A ${t.gift} whetstone`, '']] : [])])}
+      <p>You can see your next step in the goal line under the map.</p>`, '', 'Let’s go');
+  }
+  async function questCard(q) {
+    await panelChoice(`<h3>New quest</h3><h4 class="g-big">${escapeHtml(q.name)}</h4>${cards([['quests', 'What to do', `${escapeHtml(goalText(q))}.`], ['look', 'Who asked', `${giver(q)[0].toUpperCase()}${giver(q).slice(1)} in ${D.towns[q.town].name}${q.type === 'bring' ? '' : '. Go back when you are done'}.`], ['yen', `Reward: ${yen(q.yen)}`, '']])}`, '', 'OK');
+  }
+
+  /* A window with a title bar, a body that scrolls and a button that stays. */
+  let panelTop = 0;      // how far the last window was scrolled
+  function panelChoice(html, back, main = '') {
+    const title = /^\s*<h3>([\s\S]*?)<\/h3>/.exec(html);
+    const p = panel(`<div class="g-win">${title ? `<header><h3>${title[1]}</h3>${back ? `<button type="button" class="g-x" data-v="" aria-label="${back}">✕</button>` : ''}</header>` : ''}<div class="g-body">${title ? html.slice(title[0].length) : html}</div>${back || main ? `<footer>${main ? `<button type="button" class="g-main" data-v="ok">${main}</button>` : `<button type="button" class="g-back" data-v="">${back}</button>`}</footer>` : ''}</div>`);
+    p.classList.add('win');
+    const body = p.querySelector('.g-body');
     return new Promise(done => {
-      const end = v => { panelTop = p.scrollTop; p.onclick = null; onA = onB = null; p.hidden = true; p.innerHTML = ''; cv.focus({ preventScroll: true }); done(v); };
+      const end = v => { panelTop = body.scrollTop; p.classList.remove('win'); p.onclick = null; onA = onB = null; p.hidden = true; p.innerHTML = ''; cv.focus({ preventScroll: true }); done(v); };
       p.onclick = e => { const b = e.target.closest('[data-v]'); if (b) end(b.dataset.v || null); };
       onA = () => { if (p.contains(document.activeElement)) document.activeElement.click(); };
       onB = back ? () => end(null) : null;
-      p.querySelector('button')?.focus({ preventScroll: true });
+      (body.querySelector('button:not([aria-disabled])') || p.querySelector('.g-back, .g-main'))?.focus({ preventScroll: true });
     });
   }
 
@@ -1206,6 +1415,7 @@
   }
 
   function hud() {
+    music();
     const bar = (side, name, v) => `<div class="g-score ${side}">${escapeHtml(name)}<b>${v}</b><i><u style="width:${Math.min(100, v / scene.max * 100)}%"></u></i></div>`;
     if (scene?.kind === 'duel') { el('g-hud').innerHTML = bar('foe', scene.name, scene.foe) + bar('me', G.name, scene.me); return; }
     el('g-hud').innerHTML = G && map ? `<span>${map.t.name}</span><span>${yen(G.yen)}</span>` : '';
@@ -1323,6 +1533,11 @@
   wheel.addEventListener('contextmenu', e => e.preventDefault());
 
   el('g-goal').addEventListener('click', openQuests);
+  const tune = el('g-music'), showTune = () => tune.setAttribute('aria-pressed', String(GameMusic.on));
+  tune.addEventListener('click', () => { GameMusic.toggle(); showTune(); music(); });
+  showTune();
+  ['pointerup', 'keydown'].forEach(n => document.addEventListener(n, () => { if (looping) { GameMusic.unlock(); music(); } }, true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) GameMusic.sleep(); else if (looping) { GameMusic.unlock(); music(); } });
   el('g-say').addEventListener('click', () => { if (el('g-choice').hidden && el('g-panel').hidden) button('a'); });
   const tileUnder = e => {
     const b = cv.getBoundingClientRect();
@@ -1371,6 +1586,7 @@
     const on = state.view === 'game' && !document.body.classList.contains('gated');
     if (on === looping) return;
     looping = on; held = []; fast = false;
+    music();
     if (!on) { if (G && (unsaved || busy)) save(); return; }
     if (!fontAsked) {
       fontAsked = true;
@@ -1391,5 +1607,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); }, true);      // before app.js sends it
   setInterval(() => { if (looping && G && unsaved && !busy) save(); }, 15000);
 
-  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair };
+  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, playGame, challenges, foes };
 })();

@@ -65,7 +65,13 @@
     ['holo', 'All the Colours', 'Find 10 holo knives', g => found(g, 2), 10, 8000],
     ['legend', 'The Book of Legends', 'Find 12 legendary knives', g => found(g, 3), 12, 25000]
   ].map(([id, name, text, now, goal, yen]) => ({ id: `long-${id}`, name, text, now, goal, yen })));
+  D.long.push(
+    { id: 'long-games1', name: 'Good Sport', text: 'Win 15 chef challenges', now: g => g.stats.games || 0, goal: 15, yen: 5000 },
+    { id: 'long-games2', name: 'The One to Beat', text: 'Beat every chef in every challenge', now: g => Object.keys(g.games).length, goal: 36, yen: 25000 }
+  );
+  D.daily.push(['games', 1, 'Win a chef challenge']);
   D.achievements.push(
+    { id: 'game', name: 'Game On', text: 'Win a chef challenge', test: s => (s.games || 0) >= 1, yen: 500 },
     { id: 'rare', name: 'What a Shine!', text: 'Find your first rare knife', test: (s, g) => found(g) >= 1, yen: 500 },
     { id: 'legend', name: 'Touched by Legend', text: 'Find your first legendary knife', test: (s, g) => found(g, 3) >= 1, yen: 3000 }
   );

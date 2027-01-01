@@ -308,9 +308,29 @@ const GameArt = (() => {
     if (!knifeCache.has(key)) knifeCache.set(key, drawKnife(id, width).catch(() => ''));
     return knifeCache.get(key);
   }
+  /* Only the blade of a knife, for the shine on rare ones. */
+  const maskCache = new Map();
+  async function bladeMask(id, width = 64) {
+    const key = id + width;
+    if (!maskCache.has(key)) maskCache.set(key, (async () => {
+      const img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; knife(id, width).then(src => { img.src = src; }); });
+      const cv = canvas(img.width, img.height), c = cv.getContext('2d', { willReadFrequently: true });
+      c.drawImage(img, 0, 0);
+      const d = c.getImageData(0, 0, cv.width, cv.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const hi = Math.max(p[i], p[i + 1], p[i + 2]), lo = Math.min(p[i], p[i + 1], p[i + 2]);
+        if (hi < 70 || hi - lo > 45 || p[i] > p[i + 2] + 12) p[i + 3] = 0;      // outline, handle and ferrule
+      }
+      c.putImageData(d, 0, 0);
+      return cv.toDataURL();
+    })().catch(() => ''));
+    return maskCache.get(key);
+  }
   async function drawKnife(id, width) {
     const art = GAME_DATA.knives[id]?.art;
-    const sym = document.getElementById(art ? knifeSymbol(art[0], art[1]) : `knife-${id}`);
+    const sym = document.getElementById(art && KNIFE_ART[art[0]] ? knifeSymbol(art[0], art[1]) : `knife-${art ? art[0] : id}`);
+    const waves = art && !KNIFE_ART[art[0]] && GAME_DATA.knives[id].tier === 3;     // no Damascus drawing: add the pattern here
     const box = artBox(art ? art[0] : id);
     if (!sym || !box) return '';
     // Bring along every clip, gradient and texture the drawing points to.
@@ -335,6 +355,10 @@ const GameArt = (() => {
     c.drawImage(img, 1, 1, width, h);
     const d = c.getImageData(0, 0, cv.width, cv.height);
     for (let i = 0; i < d.data.length; i += 4) {
+      if (waves && Math.min(d.data[i], d.data[i + 1], d.data[i + 2]) > 195) {
+        const x = i / 4 % cv.width, y = Math.floor(i / 4 / cv.width);
+        if ((y * 2 + Math.round(2.4 * Math.sin(x / 2.6) + 1.6 * Math.sin(x / 6))) % 5 === 0) for (let j = 0; j < 3; j++) d.data[i + j] = 120;
+      }
       d.data[i + 3] = d.data[i + 3] > 105 ? 255 : 0;
       for (let j = 0; j < 3; j++) d.data[i + j] = Math.round(d.data[i + j] / 20) * 20;
     }
@@ -342,5 +366,5 @@ const GameArt = (() => {
     return cv.toDataURL();
   }
 
-  return { canvas, person, food, tile, tree, building, roomTile, theme, knife, shade };
+  return { canvas, person, food, tile, tree, building, roomTile, theme, knife, bladeMask, shade };
 })();

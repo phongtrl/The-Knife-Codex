@@ -233,14 +233,14 @@
   })));
 
   /* Long goals. They finish by themselves: [id, name, text, now, goal, yen]. */
-  const own = (g, f) => Object.keys(g.knives).filter(f).length, K = GAME_DATA.knives, sale = Object.keys(K).filter(id => K[id].price > 0);
+  const own = (g, f) => new Set(Object.keys(g.knives).map(GAME_DATA.base).filter(f)).size, K = GAME_DATA.knives, sale = Object.keys(K).filter(id => K[id].price > 0);
   const western = sale.filter(id => K[id].at.every(t => GAME_DATA.towns[t].west)), tags = Object.keys(GAME_DATA.foods);
   GAME_DATA.long = [
     ['stones', 'A Stone for Every Job', 'Own all four whetstones', g => g.stones.length, 4, 2000],
     ['tools', 'Right Tool, Every Time', 'Own a perfect match for every kind of food', g => tags.filter(f => Object.keys(g.knives).some(id => K[id]?.m[f] === 3)).length, tags.length, 10000],
     ['west', 'Western Shelf', 'Own every knife sold in Europe', g => own(g, id => western.includes(id)), western.length, 8000],
     ['all', 'Full Collection', 'Own every knife in every shop', g => own(g, id => sale.includes(id)), sale.length, 25000],
-    ['razor', 'Razor Row', 'Keep ten knives at 85% or more at the same time', g => own(g, id => g.knives[id] >= 85), 10, 4000],
+    ['razor', 'Razor Row', 'Keep ten knives at 85% or more at the same time', g => Object.values(g.knives).filter(n => n >= 85).length, 10, 4000],
     ['chest', 'The Master’s Chest', 'Buy the biggest knife chest', g => g.roll, GAME_DATA.rolls.length - 1, 8000],
     ['coin1', 'Shiny Things', 'Find 10 hidden coins. Look for the sparkle', g => g.found.length, 10, 1500],
     ['coin2', 'Nothing Left Behind', 'Find every hidden coin', g => g.found.length, Object.values(GAME_DATA.towns).reduce((n, t) => n + GAME_DATA.plans[t.plan].finds.length, 0), 5000],

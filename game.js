@@ -27,7 +27,7 @@
   /* ---------- The save ---------- */
   function newSave(name, look) {
     return { v: 1, born: Date.now(), played: 0, name, look, town: 'sakai', room: 'forge', x: 5, y: 4, dir: 'up',
-      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, ach: [], found: [], flags: {},
+      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, ach: [], found: [], flags: {},
       stats: { jobs: 0, perfect: 0, shifts: 0, duels: 0, match: 0, grass: 0, earned: 0, steps: 0 } };
   }
 
@@ -39,6 +39,8 @@
     if (!D.towns[g.town]) { g.town = 'sakai'; g.room = ''; }
     if (!(g.roll in D.rolls)) g.roll = 0;
     Object.keys(g.knives).forEach(id => { if (!D.knives[id]) delete g.knives[id]; });
+    // An older version of the game doesn't know rare knives and drops them: put them back.
+    Object.keys(g.rare).forEach(id => { if (g.rare[id] === 1 && D.knives[id] && !(id in g.knives)) g.knives[id] = 70; });
     return g;
   }
 
@@ -52,10 +54,12 @@
     saveProgress();
   }
   const knifeIds = () => Object.keys(G.knives);
+  const tierOf = id => D.knives[id]?.tier || 0;
+  const owns = id => knifeIds().some(k => D.base(k) === id);      // in any version
   const capacity = () => D.rolls[G.roll].cap;
   const cap = () => Math.max(...D.stones.filter(s => G.stones.includes(s.id)).map(s => s.cap));
   const knifeInfo = id => state.byId[id] || state.libById[id] || {};
-  const knifeName = id => D.knives[id]?.name || knifeInfo(id).name || id;
+  const knifeName = id => D.knives[id]?.name || (D.knives[id]?.base ? `${D.rarity[tierOf(id)].name} ${knifeName(D.base(id))}` : knifeInfo(id).name || id);
   const japanSeals = () => D.japan.filter(t => G.seals.includes(t)).length;
 
   function earn(n) { n = Math.round(n); G.yen += n; G.stats.earned += n; hud(); }
@@ -72,6 +76,12 @@
       G.q[q.id] = -1;
       earn(q.yen);
       await say(`Long quest done: ${q.name}!\n${q.text}. You receive ${yen(q.yen)}.`);
+    }
+    for (const [town, id] of Object.entries(D.townLegend)) {
+      if (G.flags[`legend-${town}`] || !D.quests.every(q => q.town !== town || isDone(q))) continue;
+      G.flags[`legend-${town}`] = true;
+      await say(`You have helped everyone in ${D.towns[town].name}! ${D.towns[town].master[0]} has something for you. It has waited a long time.`);
+      if (!(`${id}+3` in G.knives)) await gain(`${id}+3`);
     }
     for (const d of today()) {
       if (d.done || d.now < d.goal) continue;
@@ -314,9 +324,21 @@
   const ask = async (text, who, labels, back) => { await say(text, who, true); return choose(labels.map((label, i) => ({ label, value: i })), { back }); };
 
   function paintKnives(root) {
-    root.querySelectorAll('img[data-knife]').forEach(async img => { const src = await A.knife(img.dataset.knife, +img.dataset.w || 64); if (src) img.src = src; });
+    root.querySelectorAll('img[data-knife]').forEach(async img => {
+      const w = +img.dataset.w || 64, src = await A.knife(img.dataset.knife, w);
+      if (src) img.src = src;
+      if (img.parentNode.classList?.contains('g-foil')) img.parentNode.style.setProperty('--blade', `url(${await A.bladeMask(img.dataset.knife, w)})`);
+    });
   }
-  const knifeImg = (id, w = 64) => `<img class="g-knife" data-knife="${id}" data-w="${w}" alt="" />`;
+  const knifeImg = (id, w = 64) => {
+    const img = `<img class="g-knife" data-knife="${id}" data-w="${w}" alt="" />`, tier = tierOf(id);
+    return tier ? `<i class="g-foil t${tier}">${tier > 1 ? '<u></u><u></u>' : ''}${img}</i>` : img;
+  };
+  /* The name for lists. Rare knives get their stars, legends say what they are. */
+  const nameTag = id => {
+    const tier = tierOf(id);
+    return `${escapeHtml(knifeName(id))}${tier ? ` <b class="g-stars t${tier}" title="${D.rarity[tier].name}">${'★'.repeat(tier)}</b>` : ''}${tier === 3 && D.knives[id].base ? `<small>Legendary ${escapeHtml(knifeName(D.base(id)).toLowerCase())}</small>` : ''}`;
+  };
   const sharpBar = s => `<span class="g-sharp" title="Sharpness ${Math.round(s)}%"><i style="width:${Math.round(s)}%"></i></span>`;
 
   /* The timing bar used for sharpening and cutting. Resolves to 0–1. */
@@ -381,6 +403,7 @@
     const pay = Math.round((120 + 480 * pct) * t.pay * (right ? 1 : 0.5) / 10) * 10;
     earn(pay);
     await say(pct >= 0.9 ? `It falls through paper! You earn ${yen(pay)}.` : pct >= 0.6 ? `Much better, thank you. You earn ${yen(pay)}.` : `Well, it is a bit sharper. You earn ${yen(pay)}.`, 'Customer');
+    if (pct >= 0.9) await luck(0.05, 'The customer comes back with an old box. “This belongs with someone like you.”');
     await checkGoals();
     return true;
   }
@@ -388,7 +411,7 @@
   async function sharpenOwn() {
     for (;;) {
       await say(`Your best stone takes an edge to ${cap()}%. Which knife?`, '', true);
-      const id = await choose(knifeIds().map(k => ({ value: k, off: G.knives[k] >= cap(), html: `${knifeImg(k)}<span>${escapeHtml(knifeName(k))}</span>${sharpBar(G.knives[k])}` })), { wide: true, back: 'Done' });
+      const id = await choose(knifeIds().map(k => ({ value: k, off: G.knives[k] >= cap(), html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back: 'Done' });
       if (!id) return;
       const pct = await strokes(0.95);
       const now = Math.max(G.knives[id], Math.round(cap() * (0.8 + 0.2 * pct)));
@@ -410,17 +433,19 @@
   /* Pick a knife for one food and make the cut. Returns { pts, m } or null. */
   async function cut(tag, food, speed = 1, back = null) {
     const ids = knifeIds();
-    const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${escapeHtml(knifeName(k))}</span>${sharpBar(G.knives[k])}` })), { wide: true, back });
+    const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back });
     if (!id) return null;
-    const m = D.knives[id].m[tag] || 0, sharp = G.knives[id];
-    const time = await meter(`${knifeName(id)}: cut in one clean move`, { speed, zone: 0.26, button: 'Cut!' });
-    G.knives[id] = Math.max(5, sharp - 7 - (m === 0 ? 8 : 0));
+    const m = D.knives[id].m[tag] || 0, sharp = G.knives[id], rare = D.rarity[tierOf(id)];
+    const time = await meter(`${knifeName(id)}: cut in one clean move`, { speed, zone: rare.zone, button: 'Cut!' });
+    G.knives[id] = Math.max(5, sharp - rare.wear - (m === 0 ? 8 : 0));
     if (m === 3) G.stats.match++;
-    track('cut', { tag, id, m });
-    const pts = Math.round([10, 45, 65, 80][m] * (0.5 + sharp / 200) + time * 20);
+    track('cut', { tag, id: D.base(id), m });
+    const pts = Math.round([10, 45, 65, 80][m] * (0.5 + sharp / 200) + time * 20) + (m ? rare.points : 0);
+    if (scene && m && tierOf(id)) scene.spark = { from: performance.now(), tier: tierOf(id) };
     return { pts, m, id, sharp };
   }
-  const verdict = ({ m, sharp, id }) => (m === 3 ? 'A perfect match! It glides through.' : m === 2 ? 'A good choice. Clean work.' : m === 1 ? 'It works, but another knife would suit this better.' : `A ${knifeName(id)} is the wrong knife for this.`)
+  const verdict = ({ m, sharp, id }) => (m === 3 ? 'A perfect match! It glides through.' : m === 2 ? 'A good choice. Clean work.' : m === 1 ? 'It works, but another knife would suit this better.' : `${tierOf(id) === 3 ? '' : 'A '}${knifeName(id)} is the wrong knife for this.`)
+    + (m && tierOf(id) ? ` ${D.rarity[tierOf(id)].name} boost: +${D.rarity[tierOf(id)].points}!` : '')
     + (sharp < 35 ? ' The edge is very dull!' : '');
   const newFood = tag => { const [name, icon] = pick(D.foods[tag]); return { tag, name, icon }; };
 
@@ -442,7 +467,8 @@
     track('shift', { points });
     const q = G.quest[map.town]; if (q) q.shifts = (q.shifts || 0) + 1;
     earn(total);
-    await say(`Good shift! ${points} of 400 points. You take home ${yen(total)}. Your knives could use the stones now.`, 'Head cook');
+    await say(`Good shift! ${points} points. You take home ${yen(total)}. Your knives could use the stones now.`, 'Head cook');
+    if (points >= 270) await luck(0.07, 'The head cook opens a dusty drawer. “Nobody here can use this one. You can.”');
     await checkGoals();
   }
 
@@ -458,6 +484,8 @@
     const pay = Math.round((80 + 2.4 * r.pts) * t.pay / 10) * 10;
     earn(pay);
     await say(`${verdict(r)} The traveller gives you ${yen(pay)}.`);
+    scene = null;
+    if (r.m >= 2) await luck(0.05, 'The traveller opens a worn bag. “I found this far from here. Please take it.”');
     await checkGoals();
   }
 
@@ -489,7 +517,7 @@
     const win = mine >= foe;
     await say(win ? `You win, ${mine} to ${foe}!` : `${name} wins, ${foe} to ${mine}.`);
     scene = null; hud();
-    if (win) { G.stats.duels++; track('duel', { margin: mine - foe }); }
+    if (win) { G.stats.duels++; track('duel', { margin: mine - foe }); await luck(0.07, 'The judges whisper, and one of them brings out a long wooden box.'); }
     return win;
   }
 
@@ -499,7 +527,7 @@
     const list = [];
     if (n.jobs) list.push({ text: `Sharpening jobs ${Math.min(q.jobs || 0, n.jobs)}/${n.jobs}`, done: (q.jobs || 0) >= n.jobs });
     if (n.shifts) list.push({ text: `Kitchen shifts ${Math.min(q.shifts || 0, n.shifts)}/${n.shifts}`, done: (q.shifts || 0) >= n.shifts });
-    list.push({ text: `Own a ${n.own.map(knifeName).join(' or ')}`, done: n.own.some(id => id in G.knives) });
+    list.push({ text: `Own a ${n.own.map(knifeName).join(' or ')}`, done: n.own.some(owns) });
     return list;
   }
 
@@ -524,7 +552,7 @@
     const town = map.town, t = map.t, q = G.quest[town] ||= {};
     if (await parcel(p)) return;
     if (!q.on) {
-      if (town === 'sakai' && !('petty' in G.knives)) {
+      if (town === 'sakai' && !owns('petty')) {
         await say(`So you are ${G.name}. You want to be a chef who truly knows knives?`, p.name);
         await say('Then start small. This petty was my first knife. Look after it.', p.name);
         G.knives.petty = 60;
@@ -623,8 +651,8 @@
   const onTheSpot = q => q.type === 'dish' || q.type === 'quiz';
   const target = q => q.type === 'sharp' ? q.args[1] : ['cut', 'use'].includes(q.type) ? q.args[1] : typeof q.args[0] === 'number' && !['score', 'margin'].includes(q.type) ? q.args[0] : 1;
   function reached(q) {
-    if (q.type === 'own') return q.args[0].some(id => id in G.knives) ? 1 : 0;
-    if (q.type === 'sharp') return q.args[0] === 'any' ? Math.max(...Object.values(G.knives)) : G.knives[q.args[0]] || 0;
+    if (q.type === 'own') return q.args[0].some(owns) ? 1 : 0;
+    if (q.type === 'sharp') return q.args[0] === 'any' ? Math.max(...Object.values(G.knives)) : Math.max(0, ...knifeIds().filter(k => D.base(k) === q.args[0]).map(k => G.knives[k]));
     return Math.min(G.q[q.id] || 0, target(q));
   }
   const ready = q => active(q) && !onTheSpot(q) && q.type !== 'bring' && reached(q) >= target(q);
@@ -632,7 +660,7 @@
     const [a, b, c] = q.args, here = `in ${D.towns[q.town].name}`, n = active(q) ? ` (${reached(q)}/${target(q)})` : '';
     return { jobs: () => `Finish ${a} sharpening jobs ${here}${n}`, shifts: () => `Work ${a} kitchen shifts ${here}${n}`, grass: () => `Cook for ${a} travellers in the grass ${here}${n}`,
       duel: () => `Win ${a} duels against ${D.towns[q.town].rival[0]}${n}`, perfect: () => `Get ${a} perfect sharpenings${n}`, hone: () => `Sharpen your own knives ${a} times${n}`,
-      score: () => `Score ${a} of 400 points in one shift ${here}`, margin: () => `Beat ${D.towns[q.town].rival[0]} by ${a} points or more`,
+      score: () => `Score ${a} points in one shift ${here}`, margin: () => `Beat ${D.towns[q.town].rival[0]} by ${a} points or more`,
       cut: () => `Cut ${TAGS[a]} ${b} times with a good knife for it${n}`, use: () => `Use a ${knifeName(a)} on food it is good for, ${b} times${n}`,
       own: () => `Own a ${a.map(knifeName).join(' or ')}`, sharp: () => `Have ${a === 'any' ? 'any knife' : `a ${knifeName(a)}`} at ${b}% or more`,
       dish: () => `Cut ${TAGS[a]} for ${giver(q)} and get ${b} points`, quiz: () => `Answer ${giver(q)}’s question`,
@@ -823,6 +851,65 @@
   }
   function openQuests() { if (!busy && G && !me.moving) script(questList); }
 
+  /* ---------- Rare knives ---------- */
+  const canSell = id => D.knives[id].price > 0;
+  const worth = id => D.knives[id].price / (tierOf(id) ? 4 : 2);
+  function sell(id) {
+    G.yen += worth(id); delete G.knives[id];
+    if (id in G.rare) G.rare[id] = 0;      // still counts as found
+    hud();
+  }
+  const boostText = tier => { const r = D.rarity[tier]; return `+${r.points} points per cut, stays sharp longer and has a wider green zone.`; };
+
+  /* A chance to find a rare knife. It grows each time nothing turns up, and the
+     very first one comes soon. */
+  async function luck(chance, text) {
+    const first = !Object.keys(G.rare).length;
+    if (Math.random() > (first ? 0.4 : chance) + G.luck * 0.006) { G.luck++; return; }
+    const open = D.bases.filter(id => id === 'petty' || D.knives[id].at.some(canGo)), r = Math.random();
+    const tier = r < 0.07 ? 3 : r < 0.3 ? 2 : 1;
+    for (const t of [tier, 1, 2, 3]) {
+      const ids = open.map(id => `${id}+${t}`).filter(id => !(id in G.knives));
+      const fresh = ids.filter(id => !(id in G.rare));
+      if (!ids.length) continue;
+      G.luck = 0;
+      await say(text);
+      await gain(pick(fresh.length ? fresh : ids));
+      return;
+    }
+  }
+
+  /* Show a rare knife and make room for it. */
+  async function gain(id, bought = false) {
+    const d = D.knives[id], name = D.rarity[d.tier].name, plain = D.rarity[0], r = D.rarity[d.tier];
+    const html = buttons => `<div class="g-find t${d.tier}"><p>${d.tier === 3 ? 'A legendary knife!' : d.tier === 2 ? 'A holo knife!' : 'A shiny knife!'}</p>${knifeImg(id, 128)}<h3>${nameTag(id)}</h3>
+      <p>${escapeHtml(d.story || `Best for ${bestFor(id)}, like every ${knifeName(d.base).toLowerCase()}. But look at that steel!`)}</p>
+      <ul class="g-list"><li><span>Points per cut</span><em>+${r.points}</em></li><li><span>Edge lost per cut</span><em>${r.wear}% <small>(usually ${plain.wear}%)</small></em></li><li><span>Green zone</span><em>${Math.round((r.zone / plain.zone - 1) * 100)}% wider</em></li></ul>
+      <div class="g-menu">${buttons.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+    for (;;) {
+      if (knifeIds().length < capacity()) { await panelChoice(html([['ok', 'Put it in my roll']]), ''); break; }
+      const a = await panelChoice(html([['room', 'My roll is full: sell another knife'], ['sell', `Sell this one for ${yen(worth(id))}`]]), '');
+      if (a === 'sell') { G.rare[id] = 0; G.yen += worth(id); hud(); await say(`You sell the ${name.toLowerCase()} knife for ${yen(worth(id))}.`); return; }
+      const out = await panelChoice(`<h3>Sell which knife?</h3><div class="g-menu g-pick">${knifeIds().filter(canSell).map(k => `<button type="button" data-v="${k}">${knifeImg(k)}<span>${nameTag(k)}</span><em>${yen(worth(k))}</em></button>`).join('')}</div>`, 'Back');
+      if (out) sell(out);
+    }
+    G.rare[id] = 1;
+    G.knives[id] = Math.max(70, cap());
+    if (!bought) note(`${knifeName(id)} is in your roll`);
+  }
+
+  function rareList() {
+    const n = Object.keys(G.rare).length, townOf = id => Object.keys(D.townLegend).find(t => D.townLegend[t] === id);
+    return `<h3>Rare knives: ${n} of ${D.bases.length * 3}</h3>
+      <p>A rare knife cuts the same foods as a plain one, but better. You may find one after a won duel, a good shift, a perfect sharpening or a meal for a traveller. Every shop also has one find a day.</p>
+      <ul class="g-list">${[1, 2, 3].map(t => `<li><span><b class="g-stars t${t}">${'★'.repeat(t)}</b> ${D.rarity[t].name}<small>${boostText(t)}</small></span></li>`).join('')}</ul>
+      <h4>Your finds</h4><ul class="g-list">${D.bases.map(id => {
+        const got = [1, 2, 3].filter(t => `${id}+${t}` in G.rare), top = got[got.length - 1], town = townOf(id);
+        const legend = got.includes(3) ? D.knives[`${id}+3`].name : town ? `Legend: finish every quest in ${D.towns[town].name}` : 'Legend: ???';
+        return `<li class="${top ? 'on' : 'todo'}">${top ? knifeImg(`${id}+${top}`) : `<i class="g-dark">${knifeImg(id)}</i>`}<span>${escapeHtml(knifeName(id))}<small>${legend}</small></span><em class="g-pips">${[1, 2, 3].map(t => `<b class="g-stars t${got.includes(t) ? t : 0}" title="${D.rarity[t].name}${got.includes(t) ? ': found' : ''}">★</b>`).join('')}</em></li>`;
+      }).join('')}</ul>`;
+  }
+
   /* ---------- Shop ---------- */
   function lockedBy(k) {
     if (!k.need) return '';
@@ -838,10 +925,29 @@
     await say('Welcome! Have a look around.', p.name, true);
     for (;;) {
       await say(`What would you like? You have ${yen(G.yen)}.`, p.name, true);
-      const a = await choose([{ label: 'Knives', value: 'k' }, { label: 'Rolls and cases', value: 'r' }, { label: 'Whetstones', value: 's' }, { label: 'Sell a knife', value: 'x' }], { back: 'Leave' });
+      const rare = findOfDay();
+      const a = await choose([...(rare in G.knives ? [] : [{ value: 'f', html: `${knifeImg(rare)}<span>Find of the day<small>${escapeHtml(knifeName(rare))}</small></span><em>${yen(D.knives[rare].price)}</em>` }]), { label: 'Knives', value: 'k' }, { label: 'Rolls and cases', value: 'r' }, { label: 'Whetstones', value: 's' }, { label: 'Sell a knife', value: 'x' }], { back: 'Leave' });
       if (!a) return;
+      if (a === 'f') { await buyRare(p, rare); continue; }
       await { k: buyKnife, r: buyRoll, s: buyStone, x: sellKnife }[a](p);
     }
+  }
+
+  /* One rare knife a day in every shop. */
+  function findOfDay() {
+    let n = [...`${todayKey()}${map.town}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 11);
+    const next = k => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return (n >>> 9) % k; };
+    const ids = D.bases.filter(id => D.knives[id].at.includes(map.town)), roll = next(100);
+    return `${ids[next(ids.length)]}+${roll < 12 ? 3 : roll < 45 ? 2 : 1}`;
+  }
+  async function buyRare(p, id) {
+    const d = D.knives[id];
+    if (await ask(`My find of the day: ${knifeName(id)}, ${yen(d.price)}. ${d.story || 'Same knife, but something in this steel is special.'} ${boostText(d.tier)}`, p.name, ['Buy it'], 'No') === null) return;
+    if (G.yen < d.price) { await say(`That one costs ${yen(d.price)}. It is here until tomorrow.`, p.name); return; }
+    if (knifeIds().length >= capacity()) { await say('Your roll is full! Buy a bigger one first, or sell a knife.', p.name); return; }
+    G.yen -= d.price; hud();
+    await gain(id, true);
+    await checkGoals(); save();
   }
 
   async function buyKnife(p) {
@@ -849,7 +955,7 @@
       const ids = Object.keys(D.knives).filter(id => D.knives[id].at.includes(map.town)).sort((a, b) => D.knives[a].price - D.knives[b].price);
       await say(`Your ${D.rolls[G.roll].name.toLowerCase()} holds ${knifeIds().length} of ${capacity()} knives. You have ${yen(G.yen)}.`, p.name, true);
       const id = await choose(ids.map(k => {
-        const d = D.knives[k], own = k in G.knives, lock = lockedBy(d);
+        const d = D.knives[k], own = k in G.knives, lock = lockedBy(d);      // a rare version can sit next to a plain one
         return { value: k, off: own, html: `${knifeImg(k)}<span>${escapeHtml(knifeName(k))}<small>${own ? 'You own this' : lock || `Best for ${bestFor(k)}`}</small></span><em>${own ? '✓' : yen(d.price)}</em>` };
       }), { wide: true });
       if (!id) return;
@@ -891,12 +997,12 @@
   }
 
   async function sellKnife(p) {
-    const ids = knifeIds().filter(id => D.knives[id].price > 0);
+    const ids = knifeIds().filter(canSell);
     if (!ids.length) { await say('I can’t buy those. They were gifts!', p.name); return; }
-    await say('I pay half the price. Which one?', p.name, true);
-    const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${escapeHtml(knifeName(k))}</span><em>${yen(D.knives[k].price / 2)}</em>` })), { wide: true });
-    if (!id || await ask(`Sell your ${knifeName(id)} for ${yen(D.knives[id].price / 2)}?`, p.name, ['Sell it'], 'Keep it') === null) return;
-    G.yen += D.knives[id].price / 2; delete G.knives[id]; hud();
+    await say('I pay half the price, and a quarter for rare ones. Which one?', p.name, true);
+    const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${nameTag(k)}</span><em>${yen(worth(k))}</em>` })), { wide: true });
+    if (!id || await ask(`Sell your ${knifeName(id)} for ${yen(worth(id))}?`, p.name, ['Sell it'], 'Keep it') === null) return;
+    sell(id);
     await say('A pleasure doing business.', p.name); save();
   }
 
@@ -954,7 +1060,7 @@
       const tab = await panelChoice(`<h3>${escapeHtml(G.name)}</h3>
         <p class="g-stat">${yen(G.yen)} · ${knifeIds().length}/${capacity()} knives · ${G.seals.length}/8 seals and stamps</p>
         <p class="g-sync">${state.user && state.sync !== 'failed' ? 'Saved to your account. Sign in on another device to continue there.' : 'Saved on this device. It goes to your account when you are online.'}</p>
-        <div class="g-menu">${[['quests', `Quests: ${questsDone()} of ${questsAll()}`], ['knives', 'Knives'], ['seals', 'Seals'], ['ach', 'Achievements'], ['look', 'Change look'], ['help', 'How to play'], ['new', 'Start again']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>`, 'Close');
+        <div class="g-menu">${[['quests', `Quests: ${questsDone()} of ${questsAll()}`], ['knives', 'Knives'], ['rare', `Rare knives: ${Object.keys(G.rare).length} of ${D.bases.length * 3}`], ['seals', 'Seals'], ['ach', 'Achievements'], ['look', 'Change look'], ['help', 'How to play'], ['new', 'Start again']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>`, 'Close');
       if (!tab) return;
       if (tab === 'quests') { await questList(); continue; }
       if (tab === 'look') { const r = await creator({ ...G.look }, G.name); if (r) { G.look = r.look; G.name = r.name; save(); } continue; }
@@ -964,10 +1070,11 @@
         continue;
       }
       await panelChoice({
-        knives: () => `<h3>${D.rolls[G.roll].name}: ${knifeIds().length} of ${capacity()}</h3><ul class="g-list">${knifeIds().map(id => `<li>${knifeImg(id)}<span>${escapeHtml(knifeName(id))}<small>Best for ${bestFor(id)}</small></span>${sharpBar(G.knives[id])}</li>`).join('')}</ul><p>Stones: ${G.stones.slice().sort((a, b) => a - b).join(', ')}. Your knives can reach ${cap()}%.</p>`,
+        knives: () => `<h3>${D.rolls[G.roll].name}: ${knifeIds().length} of ${capacity()}</h3><ul class="g-list">${knifeIds().map(id => `<li>${knifeImg(id)}<span>${nameTag(id)}<small>Best for ${bestFor(id)}</small></span>${sharpBar(G.knives[id])}</li>`).join('')}</ul><p>Stones: ${G.stones.slice().sort((a, b) => a - b).join(', ')}. Your knives can reach ${cap()}%.</p>`,
+        rare: rareList,
         seals: () => `<h3>Seals and stamps</h3><ul class="g-seals">${[...D.japan, ...D.west].map(id => { const t = D.towns[id], on = G.seals.includes(id); return `<li class="${on ? 'on' : ''}"><b lang="${t.kanji ? 'ja' : 'en'}">${on ? t.kanji || t.name[0] : '?'}</b>${t.name}</li>`; }).join('')}</ul>`,
         ach: () => `<h3>Achievements: ${G.ach.length} of ${D.achievements.length}</h3><ul class="g-list">${D.achievements.map(a => `<li class="${G.ach.includes(a.id) ? 'on' : 'todo'}"><span>${G.ach.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></span><em>${yen(a.yen)}</em></li>`).join('')}</ul>`,
-        help: () => `<h3>How to play</h3><ul class="g-help"><li><b>Move:</b> WASD or arrow keys, the wheel (push the knob, or tap its arrows), or click the map. Hold Shift (B) to run.</li><li><b>Talk and use:</b> E, Enter or Space (A), or click a person, a building or the stones. <b>Back:</b> Esc or Q (B). <b>Menu:</b> M.</li><li><b>Quests:</b> people with a ! have a quest, and a ? means you can hand one in. Tap the goal line or press J for the list.</li><li><b>Earn money:</b> sharpen at the whetstone bench, work kitchen shifts, win duels, and cook for travellers in tall grass.</li><li><b>Cut well:</b> choose the right knife, keep it sharp, and stop the pin in the green zone.</li><li><b>Carry more:</b> shops sell bigger rolls. Better stones make your knives sharper.</li><li>The game saves by itself, and to your account when you are signed in.</li></ul>`
+        help: () => `<h3>How to play</h3><ul class="g-help"><li><b>Move:</b> WASD or arrow keys, the wheel (push the knob, or tap its arrows), or click the map. Hold Shift (B) to run.</li><li><b>Talk and use:</b> E, Enter or Space (A), or click a person, a building or the stones. <b>Back:</b> Esc or Q (B). <b>Menu:</b> M.</li><li><b>Quests:</b> people with a ! have a quest, and a ? means you can hand one in. Tap the goal line or press J for the list.</li><li><b>Earn money:</b> sharpen at the whetstone bench, work kitchen shifts, win duels, and cook for travellers in tall grass.</li><li><b>Cut well:</b> choose the right knife, keep it sharp, and stop the pin in the green zone.</li><li><b>Rare knives:</b> Shiny ★, Holo ★★ and Legendary ★★★ knives score more and stay sharp longer.</li><li><b>Carry more:</b> shops sell bigger rolls. Better stones make your knives sharper.</li><li>The game saves by itself, and to your account when you are signed in.</li></ul>`
       }[tab](), 'Back');
     }
   }
@@ -1090,10 +1197,16 @@
     if (scene.look) { shadow(160, 112, 56); big(A.person(scene.look, 'down'), 164, 42 + bob, 3); }
     shadow(22, 137, 58); big(A.person(G.look, 'up'), 26, 68, 3);
     if (scene.food) { r(98, 84, 52, 26, '#6a4428'); r(100, 82, 48, 24, '#d8b078'); big(A.food(scene.food), 108, 68, 2); }
+    // A rare knife throws sparks.
+    const sp = scene.spark, age = sp ? (performance.now() - sp.from) / 900 : 1;
+    if (age < 1 && !calm.matches) {
+      const colours = [[], ['#fff', '#bfe4ff'], ['#ff9ad0', '#ffe27a', '#8af0c0', '#7ac4ff', '#c49aff'], ['#ffd34a', '#fff6c8', '#ff9ad0', '#7ac4ff']][sp.tier];
+      for (let i = 0; i < 8 + sp.tier * 6; i++) { const a = i * 2.4, far = 8 + age * (30 + (i % 4) * 9), s = age > 0.6 ? 1 : 2 + (i % 2); r(Math.round(124 + Math.cos(a) * far * 1.3), Math.round(84 + Math.sin(a) * far), s, s, colours[i % colours.length]); }
+    }
   }
 
   function hud() {
-    const bar = (side, name, v) => `<div class="g-score ${side}">${escapeHtml(name)}<b>${v}</b><i><u style="width:${v / scene.max * 100}%"></u></i></div>`;
+    const bar = (side, name, v) => `<div class="g-score ${side}">${escapeHtml(name)}<b>${v}</b><i><u style="width:${Math.min(100, v / scene.max * 100)}%"></u></i></div>`;
     if (scene?.kind === 'duel') { el('g-hud').innerHTML = bar('foe', scene.name, scene.foe) + bar('me', G.name, scene.me); return; }
     el('g-hud').innerHTML = G && map ? `<span>${map.t.name}</span><span>${yen(G.yen)}</span>` : '';
   }
@@ -1278,5 +1391,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); }, true);      // before app.js sends it
   setInterval(() => { if (looping && G && unsaved && !busy) save(); }, 15000);
 
-  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active };
+  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair };
 })();

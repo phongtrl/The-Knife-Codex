@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.2",
+      "date": "2027-01-01",
+      "title": "Shiny, holo and legendary knives",
+      "changes": [
+        "Knife Journey: every knife now has a Shiny, a Holo and a named Legendary version, with moving light on the blade and a glowing aura",
+        "Rare knives cut the same foods as plain ones, but score more, stay sharp longer and have a wider green zone",
+        "Find them after duels, shifts, perfect sharpenings and meals for travellers, or as the find of the day in every shop",
+        "Finish every quest in a town to get its legend. See them all under Menu, Rare knives"
+      ]
+    },
+    {
       "version": "3.1",
       "date": "2027-01-01",
       "title": "140 quests",

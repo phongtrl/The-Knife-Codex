@@ -2579,6 +2579,39 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .game button:focus-visible, .game input:focus-visible { outline: 3px solid #f8c860; outline-offset: -1px; }
 .g-choice > button:focus { background: #fff0c4; }
 .g-knife { width: 88px; max-height: 40px; object-fit: contain; image-rendering: pixelated; flex: none; }
+/* Rare knives: the shine lies on the blade only. */
+.g-foil { position: relative; display: inline-block; flex: none; line-height: 0; }
+.g-foil::after { content: ""; position: absolute; inset: 0; -webkit-mask: var(--blade, linear-gradient(transparent, transparent)) center / contain no-repeat; mask: var(--blade, linear-gradient(transparent, transparent)) center / contain no-repeat; background-size: 300% 100%; animation: g-sheen 3.2s steps(40) infinite; }
+.g-foil.t1::after { background-image: linear-gradient(110deg, rgba(96,160,214,0.5) 42%, #fff 48%, #fff 51%, rgba(96,160,214,0.5) 57%); }
+.g-foil.t2::after { background-image: linear-gradient(110deg, #ff7ac0, #ffd95a, #6ee8b0, #5ab4ff, #b888ff, #ff7ac0, #ffd95a, #6ee8b0, #5ab4ff, #b888ff, #ff7ac0); opacity: 0.72; background-size: 200% 100%; }
+.g-foil.t3::after { background-image: linear-gradient(110deg, #ffbe1a, #ffd75e, #fffbe0, #ffd75e, #ffbe1a, #ff9ad8, #8ad8ff, #ffbe1a, #ffd75e, #fffbe0, #ffbe1a); opacity: 0.72; background-size: 260% 100%; }
+/* The aura: a glow that breathes, with sparks rising from holo and legendary blades. */
+.g-foil { --r: 1px; }
+.g-foil.t1 { animation: g-aura1 3.2s ease-in-out infinite; }
+.g-foil.t2 { filter: drop-shadow(0 0 calc(var(--r) * 3) #7ac4ff); animation: g-aura2 5s linear infinite; }
+.g-foil.t3 { filter: drop-shadow(0 0 calc(var(--r) * 2) #ffc21a) drop-shadow(0 0 calc(var(--r) * 5) #ff9a1a); animation: g-aura3 2.2s ease-in-out infinite; }
+@keyframes g-aura1 { 0%, 100% { filter: drop-shadow(0 0 0 rgba(90, 170, 240, 0)); } 50% { filter: drop-shadow(0 0 calc(var(--r) * 3) rgba(90, 170, 240, 0.9)); } }
+@keyframes g-aura2 { 0%, 100% { filter: drop-shadow(0 0 calc(var(--r) * 3) #ff6ab8); } 25% { filter: drop-shadow(0 0 calc(var(--r) * 5) #b07aff); } 50% { filter: drop-shadow(0 0 calc(var(--r) * 3) #3aa8ff); } 75% { filter: drop-shadow(0 0 calc(var(--r) * 5) #38d898); } }
+@keyframes g-aura3 { 0%, 100% { filter: drop-shadow(0 0 var(--r) #ffc21a) drop-shadow(0 0 calc(var(--r) * 2) #ffae1a); } 50% { filter: drop-shadow(0 0 calc(var(--r) * 3) #ffc21a) drop-shadow(0 0 calc(var(--r) * 8) #ff8a00); } }
+.g-foil u { position: absolute; z-index: 1; top: 45%; left: 50%; width: 2px; height: 2px; text-decoration: none; color: #ffb41a; animation: g-rise 1.9s steps(14) infinite;
+  box-shadow: -6px 4px, 5px -2px #fff2a8, 14px 6px, 23px 0 #ff8a1a, 32px 5px #fff2a8; }
+.g-foil u + u { left: 54%; animation-delay: -0.95s; }
+.g-foil.t2 u { box-shadow: -6px 4px #ff6ab8, 6px -2px #ffd23a, 15px 5px #38d898, 24px 0 #3aa8ff, 32px 5px #b07aff; color: transparent; animation-duration: 2.6s; }
+@keyframes g-rise { 0% { transform: translateY(6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+.g-find .g-foil { --r: 2.6px; } .g-find .g-foil .g-knife { position: relative; }
+.g-find .g-foil u { width: 5px; height: 5px; animation-name: g-rise-big; box-shadow: -24px 14px, 16px -6px #fff2a8, 48px 20px, 78px 0 #ff8a1a, 108px 16px #fff2a8; }
+.g-find .g-foil.t2 u { box-shadow: -24px 14px #ff6ab8, 18px -6px #ffd23a, 50px 18px #38d898, 80px 0 #3aa8ff, 108px 16px #b07aff; }
+@keyframes g-rise-big { 0% { transform: translateY(20px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-58px); opacity: 0; } }
+.g-foil.t2::before, .g-foil.t3::before { content: "✦"; position: absolute; z-index: 1; left: 62%; top: 0; line-height: 1; font-size: 0.8rem; color: #fff; text-shadow: 0 0 2px #2b2430, 0 0 2px #2b2430; animation: g-twinkle 2.4s steps(6) infinite; }
+@keyframes g-sheen { from { background-position: 150% 0; } to { background-position: 0 0; } }
+@keyframes g-twinkle { 0%, 100% { opacity: 0; left: 62%; } 25% { opacity: 1; } 50% { opacity: 0; left: 62%; } 51% { left: 84%; top: 35%; } 75% { opacity: 1; left: 84%; top: 35%; } 99% { opacity: 0; left: 84%; top: 35%; } }
+.g-stars { font-weight: 400; letter-spacing: -1px; white-space: nowrap; } .g-stars.t0 { color: #c8b8a4; } .g-stars.t1 { color: #3f7fb4; } .g-stars.t2 { color: #b0489a; } .g-stars.t3 { color: #b87800; }
+.g-dark img { filter: brightness(0); opacity: 0.3; } .g-pips { letter-spacing: 1px; }
+.g-find { text-align: center; } .g-find > p:first-child { color: #a04a30; } .g-find .g-list { text-align: left; }
+.g-find .g-foil { padding: 0; margin: 2rem 0 1.3rem; } .g-find .g-knife { width: min(300px, 78vw); max-height: 120px; }
+.g-find .g-foil::before { font-size: 1.6rem; } .g-find h3 small { display: block; font-size: 0.9rem; color: #6a5c58; }
+.g-find em small { display: inline; } .g-find .g-menu button { justify-content: center; }
+.g-pick span { flex: 1; min-width: 0; } .g-pick em { font-style: normal; } .g-menu small { display: block; font-size: 0.8rem; color: #6a5c58; }
 .g-sharp { flex: 0 0 56px !important; height: 10px; border: 2px solid var(--g-ink); background: #e8dccc; display: block; }
 .g-sharp i { display: block; height: 100%; background: #4a7a50; }
 .g-meter { text-align: center; color: #f8e8d0; display: grid; gap: 0.8rem; padding-top: 0.3rem; }
@@ -2657,4 +2690,4 @@ body:has(#view-game.is-active) .nudge { display: none; }
   .g-ab button { width: 46px; height: 46px; }
   .g-controls .g-start { font-size: 0.78rem; padding: 0.3rem 0.45rem; }
 }
-@media (prefers-reduced-motion: reduce) { .g-say.more::after { animation: none; } #g-canvas { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .g-say.more::after { animation: none; } .g-foil, .g-foil::after { animation: none !important; } .g-foil::after { background-position: 45% 0; } .g-foil u { display: none; } .g-foil.t2::before, .g-foil.t3::before { animation: none; } #g-canvas { transition: none; } }

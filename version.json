@@ -3,6 +3,14 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.3.1",
+      "date": "2027-01-01",
+      "title": "Sound settings",
+      "changes": [
+        "Knife Journey: set the music and the effects separately, or turn all sound off. Tap the note, or open Menu, Sound"
+      ]
+    },
+    {
       "version": "3.3",
       "date": "2027-01-01",
       "title": "Chef challenges, a new way to cut, and music",

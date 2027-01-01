@@ -2634,6 +2634,17 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .game .g-music { position: absolute; z-index: 1; top: 2.55rem; left: 8px; width: 40px; height: 36px; background: var(--g-paper); border: 2px solid var(--g-ink); font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .g-music[aria-pressed="false"] { color: #a89888; } .g-music[aria-pressed="false"]::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: #b8443c; transform: rotate(-35deg); }
 
+/* Sound settings. */
+.g-sound { position: absolute; z-index: 4; top: 2.55rem; left: 54px; width: min(290px, calc(100% - 64px)); padding: 0.7rem 0.9rem 0.9rem; background: var(--g-paper); border: 3px solid var(--g-ink); border-radius: 12px; box-shadow: 0 0 0 2px #d8a24a, 0 10px 24px rgba(0, 0, 0, 0.4); }
+.g-sound[hidden] { display: none; } .g-sound h3 { font: 400 1.15rem/1.2 var(--g-pixel); } .g-sound .g-main { min-height: 40px; margin-top: 0.5rem; }
+.g-mix { display: grid; gap: 0.35rem; margin: 0.4rem 0; } .g-mix.off .g-slide { opacity: 0.45; }
+.g-switch { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-weight: 700; cursor: pointer; }
+.game .g-switch input { appearance: none; -webkit-appearance: none; position: relative; width: 52px; height: 30px; margin: 0; background: #c8b8a4; border: 2px solid var(--g-ink); border-radius: 99px; cursor: pointer; transition: background 0.15s; } .game .g-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; background: #fff; border: 1px solid var(--g-ink); border-radius: 50%; transition: transform 0.15s; } .game .g-switch input:checked { background: #4a7a50; } .game .g-switch input:checked::after { transform: translateX(22px); }
+.g-slide { display: grid; grid-template-columns: 1fr auto; align-items: center; cursor: pointer; } .g-slide output { font-size: 0.88rem; color: #6a5c58; }
+.game .g-slide input { grid-column: 1 / 3; appearance: none; -webkit-appearance: none; width: 100%; height: 34px; margin: 0; background: linear-gradient(90deg, #b8443c var(--v), #e0d0b8 var(--v)) center / 100% 10px no-repeat; border-radius: 99px; cursor: pointer; touch-action: none; }
+.g-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; background: #fff; border: 3px solid var(--g-ink); border-radius: 50%; }
+.g-slide input::-moz-range-thumb { width: 20px; height: 20px; background: #fff; border: 3px solid var(--g-ink); border-radius: 50%; }
+
 /* Rare knives: the shine lies on the blade only. */
 .g-foil { position: relative; display: inline-block; flex: none; line-height: 0; }
 .g-foil::after { content: ""; position: absolute; inset: 0; -webkit-mask: var(--blade, linear-gradient(transparent, transparent)) center / contain no-repeat; mask: var(--blade, linear-gradient(transparent, transparent)) center / contain no-repeat; background-size: 300% 100%; animation: g-sheen 3.2s steps(40) infinite; }

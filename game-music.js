@@ -34,9 +34,11 @@ const GameMusic = (() => {
   const read = text => { let at = 0; const notes = []; for (const w of text.replace(/\|/g, ' ').trim().split(/\s+/)) { const [n, l = 1] = w.split(':'); if (n !== '-') notes.push([at, +l, n]); at += +l; } return { notes, steps: at }; };
   const songs = Object.fromEntries(Object.entries(TUNES).map(([id, t]) => [id, { ...t, lines: { a: read(t.a), c: read(t.c), b: read(t.b) } }]));
 
+  /* Loudness of the music and of the effects, 0 to 1. Kept on this device. */
+  const level = { music: 0.7, fx: 0.7 }, gains = {};
   let ac = null, out = null, pulse = null, noise = null, timer = null, on = true;
   let song = null, shift = 0, tempo = 1, step = 0, when = 0, bus = null;
-  try { on = localStorage.getItem('kj-music') !== 'off'; } catch (e) { /* storage may be unavailable */ }
+  try { on = localStorage.getItem('kj-music') !== 'off'; const saved = JSON.parse(localStorage.getItem('kj-levels')); for (const k in level) if (saved?.[k] >= 0 && saved[k] <= 1) level[k] = saved[k]; } catch (e) { /* storage may be unavailable */ }
 
   function setup(ctx) {
     out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
@@ -46,6 +48,14 @@ const GameMusic = (() => {
     pulse = ctx.createPeriodicWave(re, im);
     noise = ctx.createBuffer(1, 4096, ctx.sampleRate);
     const d = noise.getChannelData(0); let r = 1; for (let i = 0; i < d.length; i++) { r = (r * 16807) % 2147483647; d[i] = r / 1073741823 - 1; }
+  }
+  /* Ears hear loudness in steps, so the slider is squared. 0.7 is the tuned level. */
+  const loud = k => (level[k] / 0.7) ** 2;
+  function mixer() { for (const k in level) { gains[k] = ac.createGain(); gains[k].gain.value = loud(k); gains[k].connect(out); } }
+  function setLevel(k, v) {
+    level[k] = Math.max(0, Math.min(1, v));
+    if (gains[k]) gains[k].gain.setTargetAtTime(loud(k), ac.currentTime, 0.03);
+    try { localStorage.setItem('kj-levels', JSON.stringify(level)); } catch (e) { /* not saved */ }
   }
   function tone(ctx, to, wave, f, t, len, vol, slide = 0) {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -84,21 +94,21 @@ const GameMusic = (() => {
     want = key;
     if (!ac) { song = id ? songs[id] : null; shift = opts.shift || 0; tempo = opts.tempo || 1; return; }
     fade(); song = key ? songs[id] : null; shift = opts.shift || 0; tempo = opts.tempo || 1; step = 0; when = 0;
-    if (song) { bus = ac.createGain(); bus.gain.value = 1; bus.connect(out); tick(); }
+    if (song) { bus = ac.createGain(); bus.gain.value = 1; bus.connect(gains.music); tick(); }
   }
   /* Browsers only allow sound after a tap or a key. */
   function unlock() {
     if (!on) return;
     if (!ac) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      ac = new AC(); setup(ac); timer = setInterval(tick, 60);
-      if (song) { bus = ac.createGain(); bus.connect(out); }
+      ac = new AC(); setup(ac); mixer(); timer = setInterval(tick, 60);
+      if (song) { bus = ac.createGain(); bus.connect(gains.music); }
     }
     if (ac.state !== 'running') ac.resume().catch(() => {});
   }
   function sound(name) {
     if (!on || !ac || ac.state !== 'running') return;
-    const t = ac.currentTime;
+    const t = ac.currentTime, out = gains.fx;
     ({ cut: () => { hit(ac, out, t, 0.07, 0.09); tone(ac, out, 'square', 900, t, 0.06, 0.03, 0.5); },
       perfect: () => { hit(ac, out, t, 0.07, 0.09); [1047, 1319, 1568].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.055, 0.1, 0.04)); },
       bad: () => tone(ac, out, 'square', 180, t, 0.22, 0.06, 0.6),
@@ -108,7 +118,7 @@ const GameMusic = (() => {
       count: () => tone(ac, out, 'square', 660, t, 0.1, 0.05) }[name] || (() => {}))();
   }
   return {
-    play, unlock, sound, get on() { return on; },
+    play, unlock, sound, level, setLevel, get on() { return on; },
     toggle() { on = !on; try { localStorage.setItem('kj-music', on ? 'on' : 'off'); } catch (e) { /* not saved */ } if (!on) { fade(); want = ''; } else unlock(); return on; },
     sleep() { if (ac?.state === 'running') ac.suspend().catch(() => {}); },
     /* For tests: a tune as raw sound. */

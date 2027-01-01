@@ -487,6 +487,9 @@
   }
 
   /* ---------- Music ---------- */
+  const soundHtml = () => `<div class="g-mix${GameMusic.on ? '' : ' off'}">
+    <label class="g-switch"><span>Sound on</span><input type="checkbox" role="switch" data-sound ${GameMusic.on ? 'checked' : ''} /></label>
+    ${[['music', 'Music'], ['fx', 'Effects']].map(([k, name]) => { const v = Math.round(GameMusic.level[k] * 100); return `<label class="g-slide"><span>${name}</span><output>${v}%</output><input type="range" min="0" max="100" step="5" value="${v}" data-level="${k}" aria-label="${name} volume" style="--v:${v}%" /></label>`; }).join('')}</div>`;
   function music() {
     if (!looping || document.hidden) { GameMusic.play(null); return; }
     if (inGame || scene?.kind === 'duel') { GameMusic.play('duel'); return; }
@@ -1195,6 +1198,7 @@
     ach: ['#4f94d0', '###.....###', '#+##...##+#', '.#+##.##+#.', '..#+###+#..', '...#####...', '..#-+++#...', '..#-+++#...', '..#++++#...', '...####....', '...........'],
     look: ['#e8b488', '..#######..', '.#########.', '.##+++++##.', '.#+#+++#+#.', '.#+++++++#.', '.#+#+++#+#.', '.#++###++#.', '..#+++++#..', '...#####...', '...........'],
     help: ['#5ab07a', '..#######..', '.#+-----+#.', '#+--+++--+#', '#+++++--++#', '#++++--+++#', '#++++--+++#', '#+++++++++#', '#++++--+++#', '.#+++++++#.', '..#######..'],
+    sound: ['#8a6ad0', '....######.', '....#++++#.', '....######.', '....#....#.', '....#....#.', '....#....#.', '..###..###.', '.#++#.#++#.', '.#++#.#++#.', '..##...##..'],
     new: ['#9a8c80', '...#####.#.', '..#+++++##.', '.#+###+++#.', '.#+#.####..', '.#+#.......', '.#+#....#..', '.#+#...#+#.', '.#++###++#.', '..#+++++#..', '...#####...'],
     walk: ['#5ab07a', '.....#.....', '....#+#....', '...#+++#...', '..##+#+##..', '.#++#-#++#.', '..##+#+##..', '...#+++#...', '....#+#....', '.....#.....', '...........'],
     yen: ['#f2b632', '...#####...', '..#+++++#..', '.#+#+++#+#.', '#+++#+#+++#', '#++#####++#', '#++++#++++#', '#++#####++#', '.#+++#+++#.', '..#+++++#..', '...#####...'],
@@ -1227,14 +1231,16 @@
           ${tile('ach', 'Achievements', `${G.ach.length} of ${D.achievements.length}`)}
           ${tile('look', 'Change look', 'Name, hair, clothes')}
           ${tile('help', 'How to play', 'Controls and tips')}
-        </div>
-        <div class="g-tiles one">${tile('new', 'Start again', 'Erase this journey and begin a new one', true)}</div>`, 'Back to the game');
+          ${tile('sound', 'Sound', GameMusic.on ? `Music ${Math.round(GameMusic.level.music * 100)}%, effects ${Math.round(GameMusic.level.fx * 100)}%` : 'Off')}
+          ${tile('new', 'Start again', 'Begin a new journey', true)}
+        </div>`, 'Back to the game');
       document.querySelector('.g-me canvas').getContext('2d').drawImage(A.person(G.look, 'down'), 0, 0);
       const tab = await wait;
       if (!tab) return;
       if (tab === 'quests') { await questList(); continue; }
       if (tab === 'games') { await challenges(); continue; }
       if (tab === 'help') { await help(); continue; }
+      if (tab === 'sound') { await panelChoice(`<h3>Sound</h3>${soundHtml()}<p>These settings are for this device only.</p>`, 'Back'); continue; }
       if (tab === 'look') { const r = await creator({ ...G.look }, G.name); if (r) { G.look = r.look; G.name = r.name; save(); } continue; }
       if (tab === 'new') {
         const ok = await panelChoice(`<h3>Start again?</h3><p>This erases your journey:</p>${cards([['knives', 'All your knives, rolls and stones', ''], ['yen', `Your ${yen(G.yen)}`, ''], ['quests', 'Your seals, quests and achievements', '']])}<p>Your Codex progress and XP are not touched.</p><div class="g-menu"><button type="button" class="g-danger" data-v="yes">Erase and start again</button></div>`, 'Keep my journey');
@@ -1261,7 +1267,7 @@
     const pages = {
       keys: ['Controls', () => `<table class="g-keytable"><thead><tr><th></th><th>Computer</th><th>Phone</th></tr></thead><tbody>${[
         ['Walk', `${kbd('W A S D')}<br>or click the map`, 'Push the wheel, or tap its arrows'], ['Run', `Hold ${kbd('Shift')}`, `Hold ${kbd('B')}`], ['Talk or use', `${kbd('E')} or click`, kbd('A')],
-        ['Go back', kbd('Esc'), kbd('B')], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Music', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`],
+        ['Go back', kbd('Esc'), kbd('B')], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Sound', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`],
       goal: ['Goals', () => cards([['seals', 'Earn the seals', 'Meet the master in each town, do the tasks, then beat the rival in a duel.'], ['quests', 'Help people', 'A <b class="g-sign">!</b> means a new quest. A <b class="g-sign ok">?</b> means you can finish one.'], ['games', 'Win the festival', 'Five Japanese seals let you enter the Grand Knife Festival in Tokyo.'], ['walk', 'See Europe', 'After Seki you can fly to Solingen, Thiers and Sheffield.']])],
       cut: ['Cutting', () => cards([['knives', '1. Choose the right knife', 'Every knife has foods it is best for. Look under My knives.'], ['stone', '2. Keep it sharp', 'Each cut dulls the edge. Use the whetstone bench in any workshop.'], ['walk', '3. Follow the red line', 'Clean cuts score more. Three perfect cuts give 5 extra points.'], ['rare', '4. Look for rare knives', '★ Shiny, ★★ Holo and ★★★ Legendary score more and stay sharp longer.']])],
       yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
@@ -1461,6 +1467,9 @@
   document.addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target, typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA';
+    // The sound sliders and switch use their own keys.
+    if (t.matches('[data-level], [data-sound]') && e.key !== 'Escape') return;
+    if (e.key === 'Escape' && !soundBox.hidden) { e.preventDefault(); openSound(false); return; }
     // Leave the keys alone when something outside the game has focus.
     if (t !== document.body && !el('view-game').contains(t)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1534,7 +1543,22 @@
 
   el('g-goal').addEventListener('click', openQuests);
   const tune = el('g-music'), showTune = () => tune.setAttribute('aria-pressed', String(GameMusic.on));
-  tune.addEventListener('click', () => { GameMusic.toggle(); showTune(); music(); });
+  /* Two sliders and a switch, in the small panel under the note and in the menu. */
+  const soundBox = el('g-sound');
+  const openSound = show => { soundBox.hidden = !show; tune.setAttribute('aria-expanded', String(show)); if (show) { soundBox.innerHTML = `<h3>Sound</h3>${soundHtml()}<button type="button" class="g-main" data-close>Done</button>`; soundBox.querySelector('input').focus({ preventScroll: true }); } else { soundBox.innerHTML = ''; cv.focus({ preventScroll: true }); } };
+  tune.addEventListener('click', () => openSound(soundBox.hidden));
+  soundBox.addEventListener('click', e => { if (e.target.closest('[data-close]')) openSound(false); });
+  document.addEventListener('pointerdown', e => { if (!soundBox.hidden && !soundBox.contains(e.target) && !tune.contains(e.target)) openSound(false); }, true);
+  document.addEventListener('codex:view', () => { if (!soundBox.hidden) openSound(false); });
+  el('game').addEventListener('input', e => {
+    const k = e.target.dataset.level; if (!k) return;
+    GameMusic.setLevel(k, e.target.value / 100); e.target.parentNode.querySelector('output').textContent = `${e.target.value}%`;
+    e.target.style.setProperty('--v', `${e.target.value}%`);
+  });
+  el('game').addEventListener('change', e => {
+    if (e.target.dataset.level === 'fx') GameMusic.sound('perfect');      // hear the new level
+    if (e.target.dataset.sound !== undefined) { if (GameMusic.on !== e.target.checked) GameMusic.toggle(); showTune(); music(); e.target.closest('.g-mix').classList.toggle('off', !GameMusic.on); }
+  });
   showTune();
   ['pointerup', 'keydown'].forEach(n => document.addEventListener(n, () => { if (looping) { GameMusic.unlock(); music(); } }, true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) GameMusic.sleep(); else if (looping) { GameMusic.unlock(); music(); } });

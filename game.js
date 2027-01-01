@@ -151,8 +151,11 @@
     }
     if (busy) return;
     if (!held.length && route) { followRoute(); if (!route || busy) return; }
-    const dir = held[held.length - 1] || route?.steps.shift();
+    let dir = held[held.length - 1] || route?.steps.shift();
     if (!dir) return;
+    // Two directions at once: when one is blocked, slide along the other.
+    const free = d => !blocked(me.x + DIRS[d][0], me.y + DIRS[d][1]);
+    if (held.length > 1 && !free(dir) && free(held[held.length - 2])) dir = held[held.length - 2];
     me.dir = dir;
     const [dx, dy] = DIRS[dir];
     if (blocked(me.x + dx, me.y + dy)) return;
@@ -718,7 +721,7 @@
         knives: () => `<h3>${D.rolls[G.roll].name}: ${knifeIds().length} of ${capacity()}</h3><ul class="g-list">${knifeIds().map(id => `<li>${knifeImg(id)}<span>${escapeHtml(knifeName(id))}<small>Best for ${bestFor(id)}</small></span>${sharpBar(G.knives[id])}</li>`).join('')}</ul><p>Stones: ${G.stones.slice().sort((a, b) => a - b).join(', ')}. Your knives can reach ${cap()}%.</p>`,
         seals: () => `<h3>Seals and stamps</h3><ul class="g-seals">${[...D.japan, ...D.west].map(id => { const t = D.towns[id], on = G.seals.includes(id); return `<li class="${on ? 'on' : ''}"><b lang="${t.kanji ? 'ja' : 'en'}">${on ? t.kanji || t.name[0] : '?'}</b>${t.name}</li>`; }).join('')}</ul>`,
         ach: () => `<h3>Achievements: ${G.ach.length} of ${D.achievements.length}</h3><ul class="g-list">${D.achievements.map(a => `<li class="${G.ach.includes(a.id) ? 'on' : 'todo'}"><span>${G.ach.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></span><em>${yen(a.yen)}</em></li>`).join('')}</ul>`,
-        help: () => `<h3>How to play</h3><ul class="g-help"><li><b>Move:</b> WASD or arrow keys, the pad on a phone, or click the map. Hold Shift (B) to run.</li><li><b>Talk and use:</b> E, Enter or Space (A), or click a person, a building or the stones. <b>Back:</b> Esc or Q (B). <b>Menu:</b> M.</li><li><b>Earn money:</b> sharpen at the whetstone bench, work kitchen shifts, win duels, and cook for travellers in tall grass.</li><li><b>Cut well:</b> choose the right knife, keep it sharp, and stop the pin in the green zone.</li><li><b>Carry more:</b> shops sell bigger rolls. Better stones make your knives sharper.</li><li>The game saves by itself, and to your account when you are signed in.</li></ul>`
+        help: () => `<h3>How to play</h3><ul class="g-help"><li><b>Move:</b> WASD or arrow keys, the wheel (push the knob, or tap its arrows), or click the map. Hold Shift (B) to run.</li><li><b>Talk and use:</b> E, Enter or Space (A), or click a person, a building or the stones. <b>Back:</b> Esc or Q (B). <b>Menu:</b> M.</li><li><b>Earn money:</b> sharpen at the whetstone bench, work kitchen shifts, win duels, and cook for travellers in tall grass.</li><li><b>Cut well:</b> choose the right knife, keep it sharp, and stop the pin in the green zone.</li><li><b>Carry more:</b> shops sell bigger rolls. Better stones make your knives sharper.</li><li>The game saves by itself, and to your account when you are signed in.</li></ul>`
       }[tab](), 'Back');
     }
   }
@@ -767,6 +770,7 @@
         const b = e.target.closest('button');
         if (!b) return;
         const { k, i, d, act } = b.dataset;
+        if (k === 'eyes' || k === 'face') turn = 0;      // show the face
         if (i !== undefined) look[k] = +i;
         if (d) { const list = L[k]; look[k] = list[(list.indexOf(look[k]) + +d + list.length) % list.length]; }
         if (act === 'turn') turn = (turn + 1) % 4;
@@ -905,21 +909,57 @@
 
   document.querySelectorAll('#view-game [data-pad]').forEach(b => {
     const name = b.dataset.pad, isDir = name in DIRS;
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('down');
-      if (isDir) press(name); else { if (name === 'b') fast = true; button(name); }
-    });
-    // Slide between directions without lifting the thumb.
-    if (isDir) b.addEventListener('pointermove', e => {
-      if (!b.classList.contains('down') || busy) return;
-      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-pad]')?.dataset.pad;
-      if (over in DIRS && held[held.length - 1] !== over) { held = []; press(over); }
-    });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, () => { b.classList.remove('down'); if (isDir) held = []; if (name === 'b') fast = false; }));
+    if (!isDir) {       // the arrows belong to the wheel below
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('down');
+        if (name === 'b') fast = true;
+        button(name);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, () => { b.classList.remove('down'); if (name === 'b') fast = false; }));
+    }
     b.addEventListener('contextmenu', e => e.preventDefault());
     // Keyboard and screen readers: a click without a pointer.
     b.addEventListener('click', e => { if (e.detail === 0) { if (isDir) { press(name); setTimeout(() => release(name), 60); } else button(name); } });
   });
+
+  /* The wheel: tap an arrow, or push the knob and steer without lifting the thumb. */
+  const wheel = document.querySelector('#view-game .g-dpad'), knob = wheel.querySelector('.g-knob');
+  let grip = null;               // { id, x, y }: the finger, and the middle of the wheel
+  function steer(e) {
+    const dx = e.clientX - grip.x, dy = e.clientY - grip.y, far = Math.hypot(dx, dy);
+    const k = Math.min(1, 40 / (far || 1));
+    knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    const now = held[held.length - 1];
+    let want = [];
+    if (far >= 10) {
+      const h = dx < 0 ? 'left' : 'right', v = dy < 0 ? 'up' : 'down', ax = Math.abs(dx), ay = Math.abs(dy);
+      // Near a diagonal, keep the direction the chef already has.
+      const sideways = ax > ay * (now === h ? 0.75 : now === v ? 1.33 : 1);
+      want = sideways ? [h] : [v];
+      if (Math.min(ax, ay) > 0.4 * Math.max(ax, ay)) want.unshift(sideways ? v : h);
+    }
+    const dir = want[want.length - 1];
+    wheel.querySelectorAll('[data-pad]').forEach(b => b.classList.toggle('down', b.dataset.pad === dir));
+    if (busy) return;
+    if (dir && dir !== now) press(dir);
+    held = want;
+  }
+  function letGo() {
+    if (!grip) return;
+    grip = null; held = []; knob.style.transform = ''; wheel.classList.remove('on');
+    wheel.querySelectorAll('.down').forEach(b => b.classList.remove('down'));
+  }
+  wheel.addEventListener('pointerdown', e => {
+    if (e.button > 0 || grip) return;
+    e.preventDefault(); wheel.setPointerCapture?.(e.pointerId); wheel.classList.add('on');
+    const r = wheel.getBoundingClientRect();
+    grip = { id: e.pointerId, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    steer(e);
+  });
+  wheel.addEventListener('pointermove', e => { if (grip?.id === e.pointerId) steer(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => wheel.addEventListener(n, e => { if (grip?.id === e.pointerId) letGo(); }));
+  wheel.addEventListener('contextmenu', e => e.preventDefault());
+
   el('g-say').addEventListener('click', () => { if (el('g-choice').hidden && el('g-panel').hidden) button('a'); });
   const tileUnder = e => {
     const b = cv.getBoundingClientRect();

@@ -2551,7 +2551,10 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .g-controls button { border: 3px solid var(--g-ink); background: #3e3844; color: #f4f1ea; cursor: pointer; touch-action: none; }
 .g-controls button.down, .g-controls button:active { filter: brightness(1.35); }
 .g-dpad { display: grid; grid-template: ". u ." 48px "l . r" 48px ". d ." 48px / 48px 48px 48px; position: relative; }
-.g-dpad::before { content: ""; position: absolute; inset: 46px; background: #3e3844; }
+.g-dpad { isolation: isolate; cursor: grab; touch-action: none; }
+.g-dpad::before { content: ""; position: absolute; z-index: -1; inset: -8px; border-radius: 50%; background: #552e24; box-shadow: inset 0 0 0 3px var(--g-ink); }
+.g-knob { position: absolute; top: 50%; left: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: #e8d2b8; border: 3px solid var(--g-ink); box-shadow: inset 0 0 0 5px #e8d2b8, inset 0 0 0 7px #b4674c; pointer-events: none; transition: transform 0.12s; }
+.g-dpad.on { cursor: grabbing; } .g-dpad.on .g-knob { transition: none; }
 .g-dpad [data-pad="up"] { grid-area: u; border-radius: 8px 8px 0 0; border-bottom: 0; }
 .g-dpad [data-pad="down"] { grid-area: d; border-radius: 0 0 8px 8px; border-top: 0; }
 .g-dpad [data-pad="left"] { grid-area: l; border-radius: 8px 0 0 8px; border-right: 0; }
@@ -2598,7 +2601,7 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .g-title h3 { font-size: 2rem; line-height: 1.1; } .g-title p[lang] { color: #a04a30; margin: 0; }
 .g-cast { display: flex; justify-content: center; gap: 0.6rem; } .g-cast canvas { width: 48px; height: 72px; image-rendering: pixelated; }
 .g-create { display: grid; grid-template-columns: 150px 1fr; gap: 1rem; }
-.g-stage { display: grid; gap: 0.4rem; align-content: start; position: sticky; top: 0; }
+.g-stage { display: grid; gap: 0.4rem; align-content: start; align-self: start; position: sticky; top: 0; }
 .g-stage canvas { width: 100%; image-rendering: pixelated; background: #bcd8a0; border: 3px solid var(--g-ink); }
 .g-stage button { min-height: 40px; background: #e8d2b8; border: 2px solid var(--g-ink); border-radius: 4px; cursor: pointer; }
 .g-opts { display: grid; gap: 0.55rem; align-content: start; min-width: 0; }
@@ -2616,17 +2619,21 @@ body:has(#view-game.is-active) .nudge { display: none; }
   .g-keys { display: none; }
   .game { grid-template-rows: auto minmax(232px, calc(100dvh - 80vw - 124px)); }
   .g-dpad { grid-template: ". u ." 46px "l . r" 46px ". d ." 46px / 46px 46px 46px; }
-  .g-dpad::before { inset: 44px; }
   .g-ab { gap: 0.4rem; }
   .g-ab button { width: 54px; height: 54px; }
   .g-controls .g-start { padding: 0.35rem 0.6rem; }
   .g-say { font-size: 0.95rem; min-height: 4.6rem; }
-  .g-create { grid-template-columns: 112px 1fr; gap: 0.8rem; }
+  /* The chef stays in a band at the top while the choices scroll under it. */
+  .g-create { grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
+  .g-stage { top: -1rem; z-index: 1; grid-template-columns: 144px 1fr; gap: 0.4rem 0.8rem; align-content: center; margin: 0 -1rem; padding: 0.6rem 1rem; background: var(--g-paper); border-bottom: 3px solid var(--g-ink); }
+  .g-stage canvas { grid-row: 1 / 3; }
+  .g-opts button, .g-opts input { scroll-margin-top: 150px; }
   .navlink { padding-inline: 0.1rem; }
 }
 @media (max-width: 350px) {
   .g-dpad { grid-template: ". u ." 42px "l . r" 42px ". d ." 42px / 42px 42px 42px; }
-  .g-dpad::before { inset: 40px; }
+  .g-dpad::before { inset: -6px; }
+  .g-knob { width: 50px; height: 50px; margin: -25px; }
   .g-ab button { width: 46px; height: 46px; }
   .g-controls .g-start { font-size: 0.78rem; padding: 0.3rem 0.45rem; }
 }

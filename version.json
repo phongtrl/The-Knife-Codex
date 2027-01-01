@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "3.0.1",
+      "date": "2027-01-01",
+      "title": "A wheel to walk with",
+      "changes": [
+        "Knife Journey: push the new wheel and steer with your thumb, or tap the arrows as before",
+        "Your chef now stays in view the whole time you choose hair, eyes and clothes"
+      ]
+    },
+    {
       "version": "3.0",
       "date": "2027-01-01",
       "title": "The Knife Journey",

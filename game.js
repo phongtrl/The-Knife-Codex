@@ -627,7 +627,7 @@
     G.flags.routine = true; el('g-say').hidden = true;
     await panelChoice(`<h3>How to sharpen</h3><p>This is NAIFU’s own routine, step by step.</p>${cards([
       ['search', '1. Feel first', 'Slide a fingernail slowly along the edge. Where it grips, there is a chip.'],
-      ['stone', '2. Wet the stone', 'Splash water on it before you start.'],
+      ['stone', '2. Wet the stone', 'Spray until 70% of it is wet.'],
       ['knives', '3. Raise a burr', 'Press with your fingers on the blade and move up and down. Work from heel to tip, until you feel the same burr along the whole edge. Then turn the knife.'],
       ['count', '4. Count down', '10, 8, 6, 4 and 2 strokes on each side, spine first. Press less every time. Then one stroke with the edge first, as light as you can.'],
       ['strop', '5. Strop', 'Wipe the blade. A few light strokes on leather take off the last of the burr.'],

@@ -148,7 +148,7 @@ const CutBoard = (() => {
       st.items.forEach(it => drawItem(c, it, !dark));
       st.over?.();
       st.drops = st.drops.filter(p => st.t - p.t < 0.7);
-      for (const p of st.drops) { p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; c.globalAlpha = 1 - (st.t - p.t) / 0.7; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); }
+      for (const p of st.drops) { p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; c.globalAlpha = 1 - (st.t - p.t) / 0.7; c.fillStyle = p.col; if (st.grid) { const g = st.grid(), q = p.r > 4 ? 2 * g : g; c.fillRect(Math.round(p.x / g) * g, Math.round(p.y / g) * g, q, q); continue; } c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); }
       c.globalAlpha = 1; trail();
       st.words = st.words.filter(x => st.t - x.t < 1);
       c.textAlign = 'center'; c.lineJoin = 'round';

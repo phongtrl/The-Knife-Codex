@@ -3,6 +3,16 @@
   "builtAt": "",
   "history": [
     {
+      "version": "6.2",
+      "date": "2027-01-02",
+      "title": "Spray, and a pixel workbench",
+      "changes": [
+        "Wet the stone with a spray bottle: hold and move until 70% of the stone is wet. With a mist, running water, a water meter and a new sound",
+        "The stone, the tub, the rubber mat, the workbench, the knife and the meters are now pixel drawings, like the hands. The water and the dark film on the stone too",
+        "The paper test, the Paper Rolls challenge and the fingernail check have the same look"
+      ]
+    },
+    {
       "version": "6.1",
       "date": "2027-01-02",
       "title": "Hands in pixels",

@@ -147,6 +147,7 @@ const GameMusic = (() => {
       stroke: () => { band(t, 0.09, 2600 + Math.random() * 500, 0.16); },
       turn: () => { tone(ac, out, 'sine', 2350 + Math.random() * 120, t, 0.05, 0.012); },
       water: () => { for (let i = 0; i < 4; i++) { const a = t + i * 0.035 + Math.random() * 0.02; tone(ac, out, 'sine', 700 + Math.random() * 900, a, 0.06, 0.035, 1.7); } hit(ac, out, t, 0.12, 0.03); },
+      spray: () => { tone(ac, out, 'triangle', 420, t, 0.02, 0.05, 0.6); band(t + 0.01, 0.13, 5600 + Math.random() * 600, 0.3, 3600); for (let i = 0; i < 3; i++) tone(ac, out, 'sine', 900 + Math.random() * 900, t + 0.09 + i * 0.03 + Math.random() * 0.02, 0.05, 0.02, 1.6); },
       nail: () => { hit(ac, out, t, 0.025, 0.2); tone(ac, out, 'triangle', 1500, t, 0.03, 0.1, 0.5); },
       wipe: () => { band(t, 0.28, 900, 0.14); band(t + 0.3, 0.25, 1100, 0.12); },
       paper: () => { band(t, 0.2, 4200, 0.3, 7600); tone(ac, out, 'sine', 3100, t, 0.35, 0.018); },

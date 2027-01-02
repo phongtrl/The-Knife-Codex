@@ -553,7 +553,7 @@
         if (over) return;
         if (n) { st.say(String(n--), st.w / 2, st.h / 2 + 20, '#ffffff', 56); GameMusic.sound('count'); setTimeout(count, calm.matches ? 300 : 700); return; }
         start = st.t; if (g !== 'paper') { CutBoard.games[g](st, api); return; }
-        A.bigKnife(knifeIds().find(k => ['gyuto', 'santoku', 'bunka', 'sujihiki'].includes(D.base(k))) || knifeIds()[0]).then(img => { if (!over) CutBoard.games.paper(st, { ...api, img, skin: D.look.skin[G.look.skin] || D.look.skin[1], onSound: n => GameMusic.sound(n) }); });
+        A.bigKnife(knifeIds().find(k => ['gyuto', 'santoku', 'bunka', 'sujihiki'].includes(D.base(k))) || knifeIds()[0]).then(img => { if (!over) CutBoard.games.paper(st, { ...api, img, skin: chefLook(), onSound: n => GameMusic.sound(n) }); });
       };
       count();
       onA = () => { if (CutBoard.probe.off !== null) st.key?.(); };
@@ -576,12 +576,15 @@
   /* ---------- Sharpening ---------- */
   /* Any craft from game-craft.js, in the lower half of the screen. */
   let onDir = null;
-  function craft(kind, label, opts) {
+  /* The colours of the chef's hands and sleeves. */
+  const chefLook = () => ({ skin: D.look.skin[G?.look?.skin] || D.look.skin[1], cloth: D.look.topColor[G?.look?.topColor] || D.look.topColor[2] });
+  async function craft(kind, label, opts) {
     el('g-say').hidden = true;
     const box = panel(`<div class="g-arena"><div class="g-chead">${escapeHtml(label)}</div><div class="g-cutting"></div></div>`);
     box.classList.add('play');
+    if (kind === 'hone' || kind === 'feel') await Promise.race([Hands.load(), new Promise(r => setTimeout(r, 2500))]);
     const quiet = kind === 'hone' || kind === 'feel'; if (quiet) GameMusic.hush(true);
-    const b = Craft[kind](box.querySelector('.g-cutting'), { calm: calm.matches, keys: () => keyMode, onSound: n => GameMusic.sound(n), onScrape: (v, grit, way) => GameMusic.scrape(v, grit, way), skin: D.look.skin[G?.look?.skin] || D.look.skin[1], ...opts });
+    const b = Craft[kind](box.querySelector('.g-cutting'), { calm: calm.matches, keys: () => keyMode, onSound: n => GameMusic.sound(n), onScrape: (v, grit, way) => GameMusic.scrape(v, grit, way), ...chefLook(), ...opts });
     onA = () => b.press(); onDir = d => b.dir?.(d);
     return b.result.then(r => { onA = onDir = null; if (quiet) { GameMusic.scrape(0); GameMusic.hush(false); } box.classList.remove('play'); box.hidden = true; box.innerHTML = ''; return r.q; });
   }

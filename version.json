@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "5.2",
+      "date": "2027-01-02",
+      "title": "Hands like in real life",
+      "changes": [
+        "The hands in Knife Journey are completely new, made from a real hand skeleton: right proportions, joints, knuckles, tendons, nails and skin folds",
+        "The grip follows NAIFU's own: three fingers around the handle, the pointing finger flat along the back, the thumb on the heel, and two fingers pressing on the blade",
+        "The sleeves have the colour of your chef's jacket",
+        "You see the same grip from the front when you cut the paper roll"
+      ]
+    },
+    {
       "version": "5.1.2",
       "date": "2027-01-02",
       "title": "Two hands, the NAIFU grip",

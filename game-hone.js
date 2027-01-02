@@ -57,87 +57,17 @@
     if (k > 0.02) { const a0 = 1.9, steps = Math.ceil(44 * k); if (glow) { c.shadowColor = '#ffe9a0'; c.shadowBlur = 14; } c.strokeStyle = glow ? '#fff0b8' : '#f6efe2'; for (let i = 0; i < steps; i++) { const a = a0 + i / 44 * 5.9; c.lineWidth = r * (0.34 - 0.2 * i / 44) * (0.93 + 0.07 * Math.sin(i * 2.3)); c.beginPath(); c.arc(x, y, r, a, a + 0.15); c.stroke(); } }
     c.restore();
   }
-  /* Hands seen from above, painted once for each skin colour. All fingers point
-     down in the painting. press: two fingers on the blade, the others lifted,
-     the fingertips at (0, 0). point: one finger out. grip: the hand on the
-     handle, with the heel of the blade at (0, 0), the first finger flat on the
-     back of the knife and the thumb on the heel. under: the three fingers
-     around the handle, drawn below the knife. */
-  const hands = new Map(), HX = 110, HY = 640;
-  function handArt(skin, white, pose = 'press') {
-    const point = pose === 'point', key = skin + white + pose; if (hands.has(key)) return hands.get(key);
-    const cv = document.createElement('canvas'); cv.width = 440; cv.height = 1340; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(HX, HY); c.lineCap = c.lineJoin = 'round';
-    const line = shade(skin, 0.42), dark = shade(skin, 0.76), lite = shade(skin, 1.1);
-    // A finger as a chain of circles from knuckle to tip: [x, y, radius].
-    const limb = (p, grow, col) => { c.fillStyle = col; for (let i = 0; i <= 60; i++) { const t = i / 60, k = t * (p.length - 1), a = Math.min(p.length - 2, Math.floor(k)), f = k - a, e = f * f * (3 - 2 * f); c.beginPath(); c.arc(mix(p[a][0], p[a + 1][0], f), mix(p[a][1], p[a + 1][1], f), mix(p[a][2], p[a + 1][2], e) + grow, 0, 7); c.fill(); } };
-    const finger = (p, nail, joints = true) => {
-      limb(p, 1.7, line); limb(p, 0, dark); limb(p.map(([x, y, q]) => [x - 1.6, y - 0.6, q - 1.7]), 0, skin); c.globalAlpha = 0.5; limb(p.map(([x, y, q]) => [x - q * 0.34, y, q * 0.3]), 0, lite); c.globalAlpha = 1;
-      // The two joints.
-      c.strokeStyle = dark; c.lineWidth = 1.3; if (joints) for (const k of [0.36, 0.7]) { const n = k * (p.length - 1), a = Math.floor(n), f = n - a, x = mix(p[a][0], p[a + 1][0], f), y = mix(p[a][1], p[a + 1][1], f), q = mix(p[a][2], p[a + 1][2], f); for (const d of k < 0.5 ? [-2.6, 0.4, 3.2] : [-1.4, 1.4]) { c.beginPath(); c.moveTo(x - q * 0.52, y + d); c.quadraticCurveTo(x, y + d - 2, x + q * 0.52, y + d); c.stroke(); } }
-      if (nail) { const [x, y, q] = p[p.length - 1], w = q * 1.24, h = q * 1.5, Y = y - q * 0.72; c.fillStyle = white ? '#fff3ec' : mixHex(skin, '#ffd9cf', 0.62); c.strokeStyle = shade(skin, 0.66); c.lineWidth = 1; c.beginPath(); c.moveTo(x - w / 2, Y + h * 0.1); c.quadraticCurveTo(x, Y - h * 0.16, x + w / 2, Y + h * 0.1); c.lineTo(x + w * 0.46, Y + h * 0.78); c.quadraticCurveTo(x, Y + h * 1.14, x - w * 0.46, Y + h * 0.78); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - w * 0.22, Y + h * 0.24); c.lineTo(x - w * 0.2, Y + h * 0.62); c.stroke(); }
-    };
-    if (pose === 'under') {
-      for (const y of [-92, -72, -52]) finger([[-6, y, 10.4], [12, y, 10.8], [20, y + 1, 9.6]], false, false); for (const y of [-88, -69, -50]) finger([[-10, y, 9.4], [-34, y, 9], [-39, y + 1, 8]], false, false);
-      hands.set(key, cv); return cv;
-    }
-    // Rolled-up sleeve.
-    const drawSleeve = () => { const g = c.createLinearGradient(-50, 0, 52, 0); g.addColorStop(0, '#3d5070'); g.addColorStop(0.5, '#2c3b56'); g.addColorStop(1, '#1b2639'); const sleeve = new Path2D('M-44,-250 C-20,-240 22,-240 46,-250 L60,-640 L-58,-640 Z'), cuff = new Path2D('M-47,-246 C-20,-234 24,-234 49,-246 L51,-274 C22,-262 -20,-262 -48,-274 Z'); c.strokeStyle = '#111927'; c.lineWidth = 3; c.stroke(sleeve); c.fillStyle = g; c.fill(sleeve); c.stroke(cuff); c.fillStyle = '#4a6088'; c.fill(cuff); };
-    if (pose === 'grip') {
-      const bent = f => { c.save(); c.translate(-13, -152); c.rotate(-0.42); c.translate(-2, 178); f(); c.restore(); }, arm = new Path2D('M-25,-170 C-29,-215 -35,-260 -37,-330 L39,-330 C37,-260 33,-215 29,-170 Z');
-      const palm = new Path2D('M20,-84 C25,-108 22,-134 14,-156 C8,-172 -30,-172 -38,-152 C-46,-134 -50,-112 -47,-84 C-40,-66 -26,-72 -15,-76 C-4,-80 12,-70 20,-84 Z');
-      // One outline around arm and palm, then the skin.
-      c.strokeStyle = line; c.fillStyle = skin; c.lineWidth = 3.4; bent(() => c.stroke(arm)); c.stroke(palm); bent(() => c.fill(arm)); c.fill(palm);
-      const soft = (x, y, q, k, a) => { const g = c.createRadialGradient(x, y, 1, x, y, q); g.addColorStop(0, shadeA(skin, k, a)); g.addColorStop(0.45, shadeA(skin, k, a * 0.8)); g.addColorStop(1, shadeA(skin, k, 0)); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); };
-      finger([[9, -96, 11.4], [8, -56, 10.4], [3, -16, 9.2], [1, 24, 8]], true);
-      finger([[-31, -104, 15], [-33, -62, 12.8], [-26, -22, 11], [-19, 11, 9.4]], true);
-      // Blend the roots of both fingers into the hand.
-      c.save(); c.clip(palm); soft(8, -100, 25, 1, 1); soft(-31, -108, 30, 1, 1); soft(-10, -104, 24, 1, 1); soft(-12, -78, 15, 0.7, 0.5); soft(12, -94, 11, 1.12, 0.6); soft(30, -126, 30, 0.74, 0.4); soft(-44, -128, 22, 1.12, 0.5);
-      c.strokeStyle = dark; c.globalAlpha = 0.24; c.lineWidth = 2.4; c.beginPath(); c.moveTo(7, -106); c.quadraticCurveTo(4, -128, -6, -150); c.moveTo(-28, -112); c.quadraticCurveTo(-28, -130, -21, -150); c.stroke(); c.restore();
-      c.strokeStyle = line; c.lineWidth = 1.8; c.beginPath(); c.moveTo(20.5, -86); c.bezierCurveTo(25, -108, 22, -134, 15, -154); c.moveTo(-47, -88); c.bezierCurveTo(-50, -112, -46, -134, -39, -150); c.stroke();
-      bent(drawSleeve); hands.set(key, cv); return cv;
-    }
-    // Forearm, then thumb, then fingers, then the back of the hand over their roots.
-    const arm = new Path2D('M-25,-176 C-29,-215 -35,-260 -37,-330 L39,-330 C37,-260 33,-215 29,-176 Z'); c.fillStyle = skin; c.strokeStyle = line; c.lineWidth = 3.4; c.stroke(arm); c.fill(arm);
-    let g = null;  c.save(); c.clip(arm); const ag = c.createLinearGradient(-34, 0, 38, 0); ag.addColorStop(0, 'rgba(255,255,255,0.14)'); ag.addColorStop(0.45, 'rgba(0,0,0,0)'); ag.addColorStop(1, 'rgba(60,20,10,0.24)'); c.fillStyle = ag; c.fillRect(-60, -340, 130, 160); c.restore();
-    drawSleeve();
-    finger(point ? [[-20, -150, 15], [-43, -116, 11.5], [-55, -84, 9.2], [-57, -62, 7.4]] : [[-20, -150, 15], [-47, -121, 11.8], [-66, -97, 9.6], [-77, -78, 7.8]], false);
-    if (point) {      // only the first finger out, the others curled in
-      finger([[39, -94, 9.8], [43, -78, 9.4], [42, -66, 8.6]], false); finger([[21, -98, 11.4], [24, -76, 11], [24, -60, 10]], false); finger([[-2, -102, 12], [0, -76, 11.6], [1, -57, 10.6]], false); finger([[-24, -98, 11.6], [-27, -62, 10], [-26, -26, 9], [-24, 2, 7.8]], true);
-    } else {
-      finger([[39, -92, 9.8], [55, -74, 8.6], [66, -62, 7.7], [72, -50, 6.8]], true);
-      finger([[21, -98, 11.2], [33, -72, 9.9], [41, -54, 9], [45, -38, 7.9]], true);
-      finger([[-24, -98, 11.4], [-22, -62, 10], [-20, -28, 9], [-17, 0, 7.8]], true);
-      finger([[-2, -102, 11.8], [0, -62, 10.2], [1, -26, 9.2], [1, 2, 8]], true);
-    }
-    const back = new Path2D('M-36,-96 C-38,-112 -36,-134 -32,-150 C-29,-162 -26,-170 -25,-180 L29,-180 C33,-162 46,-132 49,-92 C47,-84 36,-82 33,-88 C30,-84 14,-82 10,-90 C6,-86 -10,-86 -14,-91 C-18,-86 -32,-86 -36,-96 Z');
-    c.fillStyle = skin; c.fill(back); c.save(); c.clip(back);
-    g = c.createLinearGradient(-38, 0, 50, 0); g.addColorStop(0, 'rgba(255,255,255,0.14)'); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,20,10,0.24)'); c.fillStyle = g; c.fillRect(-60, -190, 130, 120); c.restore(); c.save(); c.clip(back);
-    // Tendons and knuckles.
-    c.strokeStyle = dark; c.globalAlpha = 0.26; c.lineWidth = 2.4; for (const [a, b] of [[-24, -8], [-2, 0], [21, 8], [39, 14]]) { c.beginPath(); c.moveTo(a, -116); c.quadraticCurveTo((a + b) / 2 + 1, -136, b, -166); c.stroke(); }
-    for (const [x, y, q] of [[-24, -99, 10], [-2, -103, 11], [21, -99, 10], [39, -94, 8]]) { c.save(); c.translate(x, y); c.scale(1, 0.8); let k = c.createRadialGradient(0, 4, 1, 0, 4, q * 1.15); k.addColorStop(0, shadeA(skin, 0.72, 0.42)); k.addColorStop(1, shadeA(skin, 0.72, 0)); c.fillStyle = k; c.fillRect(-20, -20, 40, 40); k = c.createRadialGradient(-1, -3, 0.5, -1, -3, q * 0.8); k.addColorStop(0, shadeA(skin, 1.16, 0.85)); k.addColorStop(1, shadeA(skin, 1.16, 0)); c.fillStyle = k; c.fillRect(-20, -20, 40, 40); c.restore(); }
-    c.restore();
-    c.strokeStyle = line; c.lineWidth = 1.8; c.beginPath(); c.moveTo(49, -92); c.bezierCurveTo(46, -132, 33, -162, 29, -180); c.moveTo(-36, -128); c.bezierCurveTo(-34, -146, -27, -164, -25, -180); c.stroke();
-    hands.set(key, cv); return cv;
-  }
-  const shadeA = (hex, k, a) => shade(hex, k).replace('rgb(', 'rgba(').replace(')', `,${a})`);
-  const mixHex = (a, b, k) => `rgb(${[1, 3, 5].map(i => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k))).join(',')})`;
   /* Two fingers on the blade. The arm comes from you, from the other side than the handle. */
-  function pressHand(c, x, y, skin, press, turned, size) {
-    c.save(); c.translate(x, y); c.rotate(Math.PI - 0.38 - turned); c.scale(-0.96 * size, (0.96 - press * 0.02) * size); c.shadowColor = 'rgba(0,0,0,0.42)'; c.shadowBlur = 10; c.shadowOffsetX = 3; c.shadowOffsetY = 9 - press * 4; c.drawImage(handArt(skin, press > 0.5), -HX, -HY, 220, 670); c.restore();
-  }
-  /* The hand on the handle. x, y: the back of the blade at the heel. thick: the handle. */
-  function gripHand(c, x, y, skin, thick, part, size = 1) {
-    c.save(); c.translate(x, y); c.rotate(-Math.PI / 2); c.scale(size, size); c.translate(part === 'under' ? (28 - thick / size) * 0.5 : 0, 17);
-    if (part !== 'under') { c.shadowColor = 'rgba(0,0,0,0.4)'; c.shadowBlur = 9; c.shadowOffsetX = 2; c.shadowOffsetY = 6; }
-    c.drawImage(handArt(skin, false, part), -HX, -HY, 220, 670); c.restore();
-  }
-  const shade = (hex, k) => `rgb(${[1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).join(',')})`;
+  function pressHand(c, x, y, look, press, turned, size) { c.save(); c.shadowColor = 'transparent'; c.translate(x, y); c.rotate(-turned); Hands.draw(c, 'press', { ...look, size, white: press > 0.5 }); c.restore(); }
+  /* The hand on the handle. x, y: the back of the blade at the heel. part: 'all' goes below the knife, 'over' on top of it. */
+  function gripHand(c, x, y, look, part, size = 1, name = 'grip') { c.save(); c.shadowColor = 'transparent'; c.translate(x, y); Hands.draw(c, name, { ...look, size, part }); c.restore(); }
 
   /* ---------- Sharpening ----------
      job: 'grind' (repair), 'full' (the whole routine), 'fine' (a short polish)
      or 'strop'. nicks: cells of the edge that need more work. */
-  function hone(host, { img, grit = 1000, speed = 1, easy = 1, bite = 1, skin = '#f0c8a0', job = 'full', nicks = [], known = nicks, strop = false, calm, keys, onSound, onScrape }) {
+  function hone(host, { img, grit = 1000, speed = 1, easy = 1, bite = 1, skin = '#f0c8a0', cloth, job = 'full', nicks = [], known = nicks, strop = false, calm, keys, onSound, onScrape }) {
     if (quick()) return quick();
+    const look = { skin, cloth }; Hands.prepare(look, [['grip', 'all'], ['grip', 'over'], ['press', 'all'], ['press', 'all', true], ...(job === 'full' || job === 'fine' ? [['grip-side', 'all'], ['grip-side', 'over']] : [])]);
     const leather = job === 'strop', ground = leather ? 'strop' : grit, E = img ? edgeOf(img) : { pts: Array.from({ length: N }, (_, i) => [0.4 + i * 0.03, 0.8]) };
     const paper = job === 'full' || job === 'fine', diff = Math.sqrt(easy / speed);
     const box = () => { const sw = Math.min(st.w * 0.46, 196), sh = Math.min(st.h - 190, 430); return { x: st.w / 2, sw, sh, y: 98 + Math.max(0, (st.h - 190 - sh) / 2) }; };
@@ -207,7 +137,7 @@
     const close = () => { if (phase !== 'card' || st.t - shownAt < 0.5) return; phase = 'over'; finish(st, done, card.q, 60); };
 
     /* The final test: a paper roll that stands on its own. */
-    const makeRoll = () => cutter(st, img, E, { top: () => st.h * 0.19, low: () => st.h * 0.7, w: () => Math.min(st.w * 0.17, 76), ground: () => st.h * 0.9, sharp: total(), skin, onSound, done: () => { if (phase === 'test') end(); },
+    const makeRoll = () => cutter(st, img, E, { top: () => st.h * 0.19, low: () => st.h * 0.7, w: () => Math.min(st.w * 0.17, 76), ground: () => st.h * 0.9, sharp: total(), skin: look, onSound, done: () => { if (phase === 'test') end(); },
       say: q => { buzz(q >= 0.62 ? 15 : 40, calm); st.say(q >= 0.9 ? 'Like butter!' : q >= 0.62 ? 'Clean through!' : 'It got stuck', st.w / 2, 112, q >= 0.9 ? '#ffe05a' : q >= 0.62 ? '#ffffff' : '#ffd0c0', 28); } });
 
     st.onDown = p => {
@@ -271,10 +201,10 @@
     function knife(c, b, dx, dy, lift) {
       const { W, H, A } = size(), m = (E.pts[0][0] + E.pts[N - 1][0]) / 2, k = turn > 0 ? Math.cos(turn * Math.PI) : 1;
       const hs = clamp(b.sw / 172, 0.8, 1.12); c.save(); c.translate(b.x + dx, ky + dy); c.scale((side ? -1 : 1) * (Math.abs(k) < 0.08 ? 0.08 : Math.abs(k)), 1); c.rotate(A);
-      c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 10 + lift * 12; c.shadowOffsetY = 6 + lift * 12; const gx = (E.heel - m) * W, gy = (E.back - 0.5) * H - lift * 6, thick = (E.grip[1] - E.grip[0]) * H; gripHand(c, gx, gy, skin, thick, 'under', hs); c.drawImage(img, -m * W, -H / 2 - lift * 6, W, H); c.shadowColor = 'transparent'; gripHand(c, gx, gy, skin, thick, 'grip', hs);
+      c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 10 + lift * 12; c.shadowOffsetY = 6 + lift * 12; const gx = (E.heel - m) * W, gy = (E.back - 0.5) * H - lift * 6; const hold = clamp((Math.abs(k) - 0.45) / 0.4); c.globalAlpha = hold; if (hold) gripHand(c, gx, gy, look, 'all', hs); c.globalAlpha = 1; c.drawImage(img, -m * W, -H / 2 - lift * 6, W, H); c.shadowColor = 'transparent'; c.globalAlpha = hold; if (hold) gripHand(c, gx, gy, look, 'over', hs); c.globalAlpha = 1;
       // The bright line of the burr, and the chips that are left.
       if (phase === 'burr' || phase === 'feel') for (let i = 0; i < N; i++) { const [x, y] = local(i), g = got(side, i); c.fillStyle = g >= 1 ? '#fff2b0' : `rgba(255,255,255,${0.15 + g * 0.5})`; c.fillRect(x - W * 0.0165, y - 1.5, W * 0.033, 2 + g * 2.5); if (nicks.includes(i) && known.includes(i) && g < 1) { const r = 7 * (1 - g * 0.8); c.fillStyle = '#2a1c15'; c.beginPath(); c.moveTo(x - r, y + 3); c.lineTo(x, y - r * 1.2); c.lineTo(x + r, y + 3); c.fill(); c.strokeStyle = '#ff8a6a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 1, 13 + Math.sin(st.t * 5) * 1.5, 0, 7); c.stroke(); } }
-      if (!turn && (phase === 'burr' || phase === 'count')) { const [x, y] = local(u); pressHand(c, x, y - 13, skin, phase === 'count' ? press : down || sweep ? 0.7 : 0.2, A, hs); }
+      if (!turn && (phase === 'burr' || phase === 'count')) { const [x, y] = local(u); pressHand(c, x, y - 14, look, phase === 'count' ? press : down || sweep ? 0.7 : 0.2, A, hs); }
       c.restore();
     }
     /* The edge laid out flat: where the burr is, and where it is not yet. */
@@ -397,8 +327,8 @@
     c.restore();
   }
 
-  /* The blade seen almost edge-on, with its tip at x, y. */
-  function thinBlade(c, img, E, x, y, dir, k, W, skin) { const H = W * img.height / img.width; c.save(); c.translate(x, y); c.scale(dir, 1); c.rotate(Math.atan(k * dir)); c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 12; c.shadowOffsetY = 12; const gx = (E.heel - E.tip) * W, gy = (E.back - E.pts[N - 1][1]) * H * 0.56, thick = (E.grip[1] - E.grip[0]) * H * 0.7; if (skin) gripHand(c, gx, gy, skin, thick, 'under', 0.9); c.save(); c.scale(1, 0.56); c.drawImage(img, -E.tip * W, -E.pts[N - 1][1] * H, W, H); c.restore(); if (skin) gripHand(c, gx, gy, skin, thick, 'grip', 0.9); c.restore(); }
+  /* The blade seen almost edge-on, with its tip at x, y. skin: the colours of the hand, or nothing. */
+  function thinBlade(c, img, E, x, y, dir, k, W, skin) { const H = W * img.height / img.width; c.save(); c.translate(x, y); c.scale(dir, 1); c.rotate(Math.atan(k * dir)); c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 12; c.shadowOffsetY = 12; const gx = (E.heel - E.tip) * W, gy = (E.back - E.pts[N - 1][1]) * H * 0.56; if (skin) gripHand(c, gx, gy, skin, 'all', W / 330, 'grip-side'); c.save(); c.scale(1, 0.56); c.drawImage(img, -E.tip * W, -E.pts[N - 1][1] * H, W, H); c.restore(); if (skin) gripHand(c, gx, gy, skin, 'over', W / 330, 'grip-side'); c.restore(); }
   /* Steel seen through the thin gap it has made in the paper. */
   function gap(c, x0, x1, line, steel) { const y = x => line[0] + line[1] * (x - line[2]); c.lineCap = 'butt'; c.strokeStyle = 'rgba(64,46,32,0.9)'; c.lineWidth = steel ? 4.4 : 1.8; c.beginPath(); c.moveTo(x0, y(x0)); c.lineTo(x1, y(x1)); c.stroke(); if (steel) { c.strokeStyle = '#eef4f8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y(x0) - 0.4); c.lineTo(x1, y(x1) - 0.4); c.stroke(); } }
 
@@ -406,7 +336,7 @@
   function cutter(st, img, E, { top, low, w, ground, sharp, skin, onSound, done, say }) {
     const X = () => st.w / 2, W = () => Math.min(st.w * 0.86, 440), rest = () => w() / 2 + 40, G = () => 2100 * Math.max(0.6, st.h / 600);
     const o = { state: 'ready', dir: 1, tip: null, k: 0, line: null, body: null, t: 0, drive: false, good: sharp >= 0.62 }; let sum = 0, slow = 0, sent = false, lift = 0;
-    const far = () => Math.min(W() * (E.tip - E.heel) - w() / 2 - 8, w() / 2 + 130), side = () => o.dir * (o.tip[0] - X());
+    const far = () => Math.min(W() * (E.tip - E.heel) - w() / 2 - W() * 0.19, w() / 2 + 130), side = () => o.dir * (o.tip[0] - X());
     const advance = (dx, y) => {
       if (o.state === 'ready') {
         o.tip[0] = X() + o.dir * Math.max(-rest() - 50, side() + dx * o.dir); if (y !== null) o.tip[1] = mix(o.tip[1], clamp(y, top() + 46, low() - 44), 0.6);
@@ -445,9 +375,9 @@
   }
 
   /* ---------- The fingernail check: a chip grips the nail ---------- */
-  function feel(host, { img, nicks = [], skin = '#f0c8a0', calm, keys, onSound, onScrape }) {
+  function feel(host, { img, nicks = [], skin = '#f0c8a0', cloth, calm, keys, onSound, onScrape }) {
     if (quick()) { Craft.found = nicks.slice(); return quick(); }
-    const E = edgeOf(img), st = CutBoard.stage(host, { calm, back(c, w, h) { const g = c.createRadialGradient(w / 2, h * 0.45, 20, w / 2, h * 0.45, Math.max(w, h) * 0.7); g.addColorStop(0, '#3a2c22'); g.addColorStop(1, '#0f0b09'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(190,130,70,0.08)'; for (let i = 0; i < 9; i++) c.fillRect((i * 131) % w, (i * 89) % h, 46, 34); } });
+    Hands.load(); const E = edgeOf(img), st = CutBoard.stage(host, { calm, back(c, w, h) { const g = c.createRadialGradient(w / 2, h * 0.45, 20, w / 2, h * 0.45, Math.max(w, h) * 0.7); g.addColorStop(0, '#3a2c22'); g.addColorStop(1, '#0f0b09'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(190,130,70,0.08)'; for (let i = 0; i < 9; i++) c.fillRect((i * 131) % w, (i * 89) % h, 46, 34); } });
     let u = 0, far = 0, grip = 0, over = false, done, tried = new Set(); const found = [], box = () => { const W = Math.min(st.w * 0.92, 640) / (E.tip - E.heel), H = W * img.height / img.width; return { W, H, x: st.w / 2 - (E.heel + E.tip) / 2 * W, y: st.h * 0.44 - H * 0.55 }; };
     const at = i => { const b = box(), a = Math.floor(i), z = Math.min(N - 1, a + 1), k = i - a; return [b.x + mix(E.pts[a][0], E.pts[z][0], k) * b.W, b.y + mix(E.pts[a][1], E.pts[z][1], k) * b.H]; };
     const hit = i => { found.push(i); grip = 1; const [x, y] = at(i); st.say('It grips!', x, y + 74, '#ffb088', 24); onSound?.('nail'); buzz(35, calm); st.shake = 0.25; };
@@ -463,7 +393,7 @@
       c.save(); c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 24; c.shadowOffsetY = 12; c.drawImage(img, b.x, b.y, b.W, b.H); c.restore();
       c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 2; c.beginPath(); E.pts.forEach((_, i) => c[i ? 'lineTo' : 'moveTo'](...at(i))); c.stroke();
       for (const i of found) { const [X, Y] = at(i); c.fillStyle = '#120d0a'; c.beginPath(); c.moveTo(X - 7, Y + 3); c.lineTo(X, Y - 9); c.lineTo(X + 7, Y + 3); c.fill(); c.strokeStyle = '#ff8a6a'; c.lineWidth = 2.5; c.beginPath(); c.arc(X, Y, 15, 0, 7); c.stroke(); }
-      const s = Math.min(1.25, st.w / 330), wob = grip > 0 ? Math.sin(st.t * 60) * 2 * grip : 0; c.save(); c.translate(x + wob, y + 2); c.scale(s, s); c.rotate(0.12); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12; c.rotate(Math.PI); c.scale(1.45, 1.45); c.drawImage(handArt(skin, grip > 0.2, 'point'), 24 - HX, -11 - HY, 220, 670); c.restore();
+      const s = Math.min(1.25, st.w / 330), wob = grip > 0 ? Math.sin(st.t * 60) * 2 * grip : 0; c.save(); c.translate(x + wob, y + 13 * s); Hands.draw(c, 'point', { skin, cloth, size: s * 1.25, white: grip > 0.2 }); c.restore();
       text(c, 'Feel first, then sharpen', st.w / 2, 32, 22, '#fff3d8'); text(c, keys() ? 'Hold the right arrow: slowly along the edge' : 'Slide slowly along the edge, heel to tip', st.w / 2, 56, 15, '#f0e2cc');
       Craft.probe = { phase: 'nail', x: at(u)[0], y, a: at(0)[0], z: at(N - 1)[0], u, grip, over, found };
     };
@@ -493,7 +423,7 @@
     next(); st.fell = false; let before = st.t;
     st.over = () => {
       const c = st.c, x = st.w / 2, w = W(), dt = Math.min(0.05, st.t - before); before = st.t; room(c, st.w, st.h); slab(c, x, low() + 4, Math.min(st.w * 0.7, 340), 1000); sway *= 0.972; const a = Math.sin(st.t * 9) * sway; if (!busy) st.fell = false;
-      if (knife && st.t - knife.t < 0.3 && E) { const k = (st.t - knife.t) / 0.3, W1 = Math.min(st.w * 0.86, 440), at = k < 0.45 ? mix(-w / 2, W1 * 0.5, k / 0.45) : mix(W1 * 0.5, -w / 2 - W1, (k - 0.45) / 0.55); thinBlade(c, img, E, x + knife.d * at, knife.line[0] + knife.line[1] * knife.d * at, knife.d, knife.line[1], W1, skin); }
+      if (knife && st.t - knife.t < 0.3 && E) { const k = (st.t - knife.t) / 0.3, W1 = Math.min(st.w * 0.86, 440), at = k < 0.45 ? mix(-w / 2, W1 * 0.34, k / 0.45) : mix(W1 * 0.34, -w / 2 - W1, (k - 0.45) / 0.55); thinBlade(c, img, E, x + knife.d * at, knife.line[0] + knife.line[1] * knife.d * at, knife.d, knife.line[1], W1, skin); }
       if (!st.fell) { c.save(); c.translate(x, low()); c.rotate(a); c.translate(-x, -low()); tube(c, x, w, top, [low(), 0]); c.restore(); }
       for (const p of slices) { movePiece(p, dt, ground(), v => v > 0.25 && onSound?.('drop')); drawPiece(c, p, ground()); }
       if (!busy) { text(c, `${CUTS - cuts} cut${CUTS - cuts === 1 ? '' : 's'} left`, x, low() + 62, 17); }
@@ -501,5 +431,5 @@
     };
   };
 
-  Object.assign(Craft, { hone, feel, edgeOf, parts: { handArt, cutter, room, slab }, found: [], last: null });
+  Object.assign(Craft, { hone, feel, edgeOf, parts: { cutter, room, slab }, found: [], last: null });
 })();

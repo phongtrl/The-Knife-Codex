@@ -145,7 +145,7 @@
       ],
       master: [
         ['The Octopus Puller', 'Tokyo has its own slicing knife with a flat tip. What is it called?', 'The takohiki, “octopus puller”. You know your knives.', 'quiz', 'Which sashimi knife from the Tokyo area has a flat tip?', ['Takohiki', 'Honesuki', 'Nakiri']],
-        ['Ninety-Seven', 'Only a 6000 stone can do this. Show me any knife at 97% or more.', 'There is nothing left for me to teach you.', 'sharp', 'any', 97]
+        ['Ninety-Seven', 'Only a 6000 stone or finer can do this. Show me any knife at 97% or more.', 'There is nothing left for me to teach you.', 'sharp', 'any', 97]
       ],
       rival: [['Do Not Blink', 'I have a new cut. Beat me by 50 points.', 'I blinked.', 'margin', 50]]
     },
@@ -236,7 +236,7 @@
   const own = (g, f) => new Set(Object.keys(g.knives).map(GAME_DATA.base).filter(f)).size, K = GAME_DATA.knives, sale = Object.keys(K).filter(id => K[id].price > 0);
   const western = sale.filter(id => K[id].at.every(t => GAME_DATA.towns[t].west)), tags = Object.keys(GAME_DATA.foods);
   GAME_DATA.long = [
-    ['stones', 'A Stone for Every Job', 'Own all four whetstones', g => g.stones.length, 4, 2000],
+    ['stones', 'A Stone for Every Job', 'Own every whetstone and sharpening tool', g => g.stones.length, GAME_DATA.stones.length, 12000],
     ['tools', 'Right Tool, Every Time', 'Own a perfect match for every kind of food', g => tags.filter(f => Object.keys(g.knives).some(id => K[id]?.m[f] === 3)).length, tags.length, 10000],
     ['west', 'Western Shelf', 'Own every knife sold in Europe', g => own(g, id => western.includes(id)), western.length, 8000],
     ['all', 'Full Collection', 'Own every knife in every shop', g => own(g, id => sale.includes(id)), sale.length, 25000],

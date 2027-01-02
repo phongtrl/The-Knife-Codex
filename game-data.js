@@ -55,11 +55,42 @@ const GAME_DATA = (() => {
     cheese: [['Mountain cheese', 'cheese']]
   };
 
+  /* Whetstones and tools. `tier` is a whetstone page in the Codex. cap: the
+     sharpest edge it can give. start: how sharp a knife must be before it helps.
+     from: Japanese seals you need. Saves keep the ids. */
   const stones = [
-    { id: 400, name: '400 stone', price: 900, cap: 60, from: 0, text: 'Coarse. Repairs chips.' },
-    { id: 1000, name: '1000 stone', price: 0, cap: 75, from: 0, text: 'The everyday stone. Brings back a dull edge.' },
-    { id: 3000, name: '3000 stone', price: 2600, cap: 90, from: 1, text: 'Refines the edge after the 1000.' },
-    { id: 6000, name: '6000 stone', price: 6000, cap: 100, from: 2, text: 'A polishing stone for the finest edge.' }
+    { id: 120, tier: 'coarse', name: '120 stone', price: 500, cap: 40, start: 0, from: 0, text: 'The roughest. For a broken tip or very deep chips.' },
+    { id: 220, tier: 'coarse', name: '220 stone', price: 700, cap: 50, start: 0, from: 0, text: 'Takes away steel fast. Good for thinning a thick blade.' },
+    { id: 400, tier: 'coarse', name: '400 stone', price: 900, cap: 60, start: 0, from: 0, text: 'Repairs chips without removing too much.' },
+    { id: 'diamond', tier: 'coarse', name: 'Diamond plate', price: 5200, cap: 65, start: 0, from: 3, text: 'Bites on hard powder steels that other stones only slide over.' },
+    { id: 800, tier: 'medium', name: '800 stone', price: 800, cap: 70, start: 0, from: 0, text: 'Quick and a little rough. Leaves an edge with bite.' },
+    { id: 1000, tier: 'medium', name: '1000 stone', price: 0, cap: 75, start: 0, from: 0, text: 'The everyday stone. If you own only one, own this.' },
+    { id: 2000, tier: 'medium', name: '2000 stone', price: 1700, cap: 83, start: 45, from: 1, text: 'Sets a clean edge and makes the next stone easier.' },
+    { id: 3000, tier: 'fine', name: '3000 stone', price: 2600, cap: 90, start: 60, from: 1, text: 'Takes out the scratches from the 1000.' },
+    { id: 5000, tier: 'fine', name: '5000 stone', price: 4400, cap: 95, start: 72, from: 2, text: 'A light polish for smooth push cuts.' },
+    { id: 6000, tier: 'very-fine', name: '6000 stone', price: 6000, cap: 100, start: 80, from: 2, text: 'A polishing stone for a very keen edge.' },
+    { id: 8000, tier: 'very-fine', name: '8000 stone', price: 9500, cap: 105, start: 86, from: 3, text: 'For slicers. The last stone before the strop.' },
+    { id: 10000, tier: 'ultra-fine', name: '10000 stone', price: 17000, cap: 110, start: 92, from: 4, text: 'A mirror edge for single-bevel sashimi knives.' },
+    { id: 'hana', tier: 'ultra-fine', name: 'Hana’s natural stone', price: 0, cap: 112, start: 92, from: 9, gift: true, text: 'Out of a mountain near Kyoto. Older than anyone you know.' },
+    { id: 'truing', tier: 'tool', name: 'Flattening stone', price: 1200, cap: 0, start: 0, from: 0, text: 'Keeps your stones flat, so the angle is easier to hold.' },
+    { id: 'strop', tier: 'tool', name: 'Leather strop', price: 1500, cap: 0, start: 0, from: 1, text: 'Takes off the last burr. After sharpening, your edge lasts longer.' },
+    { id: 'eraser', tier: 'tool', name: 'Rust eraser', price: 400, cap: 0, start: 0, from: 0, text: 'Rubs rust off carbon steel. Customers with rusty knives will come.' }
+  ];
+  /* What customers bring, after the repair guide in the Codex. fit: the right
+     stones or levels. why: what you learn. */
+  const repairs = [
+    { fit: ['medium'], pay: 1, line: 'It crushes tomatoes. Just plain dull.', why: 'Dull but not damaged: start on a medium stone, around 1000.' },
+    { fit: ['medium'], pay: 1, line: 'It hasn’t seen a stone for a year.', why: 'A medium stone does the main work. Most cooks need nothing more.' },
+    { fit: ['medium', 'coarse'], pay: 1.05, line: 'I can feel tiny chips with my fingernail.', why: 'Small chips usually come out on a 1000. If they won’t, go coarse for a moment.' },
+    { fit: ['coarse'], pay: 1.2, line: 'My son opened a tin with it. Look at these chips!', why: 'Deep chips need a coarse stone, 120 to 400. Then you build the edge up again.' },
+    { fit: ['coarse', 'medium'], pay: 1.15, knife: 'nakiri', line: 'It is sharp, but it gets stuck in every carrot.', why: 'The blade is too thick behind the edge. Thin it on a coarse or medium stone.' },
+    { fit: ['fine'], pay: 1.4, line: 'It cuts, but it feels scratchy. I want it smooth.', why: 'A fine stone takes out the scratches and polishes the edge.' },
+    { fit: ['fine', 'very-fine'], pay: 1.5, knife: 'sujihiki', line: 'I slice roast beef all evening. Can you make it glide?', why: 'A fine or very fine stone is right for clean slices.' },
+    { fit: ['very-fine', 'ultra-fine'], pay: 1.9, knife: 'yanagiba', line: 'This is my sashimi knife. One pull, one slice, please.', why: 'Push cuts through fish need a very fine stone, 6000 or more.' },
+    { fit: ['ultra-fine'], pay: 2.4, knife: 'yanagiba', line: 'For my sushi counter. I want to see my face in it.', why: 'Only an ultra fine stone, 10000 or more, gives a mirror.' },
+    { fit: ['diamond'], pay: 2.1, knife: 'gyuto', line: 'It’s a modern powder steel. No stone bites on it!', why: 'Very hard powder steels are easiest with diamond.' },
+    { fit: ['eraser'], pay: 1.2, knife: 'deba', rust: true, line: 'I forgot it in the sink overnight. Look at this rust!', why: 'Orange rust comes off with a rust eraser. The grey patina may stay, it protects the steel.' },
+    { fit: ['strop'], pay: 1.2, line: 'I sharpened it myself, and now it feels rough on one side.', why: 'That is a leftover burr. A few light strokes on leather take it off.' }
   ];
 
   const rolls = [
@@ -178,6 +209,7 @@ const GAME_DATA = (() => {
     ['ten', 'Serious Collector', 'Own ten knives', (s, g) => Object.keys(g.knives).length >= 10, 3000],
     ['twenty', 'Walking Museum', 'Own twenty knives', (s, g) => Object.keys(g.knives).length >= 20, 8000],
     ['roll', 'Room to Grow', 'Buy a bigger roll', (s, g) => g.roll >= 1, 300],
+    ['mirror', 'From Rough to Mirror', 'Own a stone from all five levels in the Codex', (s, g) => ['coarse', 'medium', 'fine', 'very-fine', 'ultra-fine'].every(t => g.stones.some(id => stones.find(x => x.id === id)?.tier === t)), 4000],
     ['leather', 'Well Packed', 'Own the leather roll', (s, g) => g.roll >= 3, 2000],
     ['rich', 'Honest Money', 'Earn ¥50,000 in all', s => s.earned >= 50000, 3000],
     ['world1', 'Going West', 'Earn a stamp in Europe', (s, g) => ['solingen', 'thiers', 'sheffield'].some(t => g.seals.includes(t)), 1500],
@@ -197,7 +229,7 @@ const GAME_DATA = (() => {
     kitchen: { skin: 1, hair: 'short', hairColor: 1, top: 'jacket', topColor: 1, eyes: 0, face: 'calm', hat: 'toque', body: 'broad' }
   };
 
-  return { knives, foods, stones, rolls, plans, towns, achievements, rooms, keepers,
+  return { knives, foods, stones, repairs, rolls, plans, towns, achievements, rooms, keepers,
     japan: ['sakai', 'echizen', 'seki', 'sanjo', 'tokyo'], west: ['solingen', 'thiers', 'sheffield'],
     look: {
       skin: ['#f8dcc4', '#f0c8a0', '#dca878', '#b87c50', '#8a5634', '#5e3a26'],

@@ -29,7 +29,7 @@
   /* ---------- The save ---------- */
   function newSave(name, look) {
     return { v: 1, born: Date.now(), played: 0, name, look, town: 'sakai', room: 'forge', x: 5, y: 4, dir: 'up',
-      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, games: {}, best: {}, tale: { knife: 0, t: {}, ch: {}, guest: {} }, made: {}, ach: [], found: [], flags: {},
+      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, games: {}, best: {}, tale: { knife: 0, t: {}, ch: {}, guest: {} }, made: {}, keen: {}, ach: [], found: [], flags: {},
       stats: { jobs: 0, perfect: 0, shifts: 0, duels: 0, match: 0, grass: 0, earned: 0, steps: 0 } };
   }
 
@@ -81,6 +81,11 @@
       G.q[q.id] = -1;
       earn(q.yen);
       await say(`Long quest done: ${q.name}!\n${q.text}. You receive ${yen(q.yen)}.`);
+    }
+    if (G.flags.reunion && !hasStone('hana')) {
+      G.stones.push('hana');
+      await say('This stone has done its work with me. Now it should do some with you.', 'Hana');
+      await say('You receive Hana’s natural stone, the finest in the game!');
     }
     for (const [town, id] of Object.entries(D.townLegend)) {
       if (G.flags[`legend-${town}`] || !D.quests.every(q => q.town !== town || isDone(q))) continue;
@@ -413,7 +418,7 @@
     const tier = tierOf(id);
     return `${escapeHtml(knifeName(id))}${tier ? ` <b class="g-stars t${tier}" title="${D.rarity[tier].name}">${'★'.repeat(tier)}</b>` : ''}${D.knives[id].made ? `<small>Your own ${escapeHtml(knifeName(D.base(id)).toLowerCase())}</small>` : ''}${tier === 3 && D.knives[id].base ? `<small>Legendary ${escapeHtml(knifeName(D.base(id)).toLowerCase())}</small>` : ''}`;
   };
-  const sharpBar = s => `<span class="g-sharp" title="Sharpness ${Math.round(s)}%"><i style="width:${Math.round(s)}%"></i></span>`;
+  const sharpBar = s => `<span class="g-sharp${s > 100 ? ' extra' : ''}" title="Sharpness ${Math.round(s)}%"><i style="width:${Math.min(100, Math.round(s))}%"></i></span>`;
 
   /* ---------- The cutting board ---------- */
   let keyMode = false, boardTier = 0;      // the last thing used was the keyboard
@@ -556,54 +561,126 @@
     return b.result.then(r => { onA = onDir = null; box.classList.remove('play'); box.hidden = true; box.innerHTML = ''; return r.q; });
   }
   const honeHint = () => keyMode ? 'Left and right: the angle. Space: move the knife. Stay in the green' : 'Move up and down the stone. Stay in the green: that is the angle';
-  async function strokes(speed, grit, id) {
-    return craft('hone', honeHint(), { img: await A.bigKnife(id), grit, speed });
+  const stoneOf = id => D.stones.find(s => s.id === id);
+  const hasStone = id => G.stones.includes(id);
+  const level = tier => state.stoneById[tier];      // the whetstone page in the Codex
+  /* A small picture of a stone or a tool. */
+  const stoneCache = {};
+  function stoneImg(id) {
+    if (!stoneCache[id]) {
+      const [top, low] = Craft.STONE[id], c0 = A.canvas(40, 22), c = c0.getContext('2d'), r = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+      if (id === 'strop') { r(0, 8, 11, 6, '#2b2430'); r(1, 9, 10, 4, '#7a5232'); r(10, 5, 30, 12, '#2b2430'); r(11, 6, 28, 10, low); r(11, 6, 28, 7, top); }
+      else {
+        r(3, 2, 36, 1, '#2b2430'); for (let i = 0; i < 6; i++) r(5 - i, 3 + i, 35, 1, top); r(0, 8, 36, 12, '#2b2430'); r(1, 9, 34, 10, low); r(1, 9, 34, 2, top);
+        for (let i = 0; i < 5; i++) { r(36, 8 + i - i, 1, 0, low); r(35 + i, 8 - i, 1, 12, '#2b2430'); } for (let i = 0; i < 4; i++) r(35 + i, 9 - i, 1, 10, low);
+        r(39, 2, 1, 12, '#2b2430'); for (let i = 0; i < 6; i++) r(4 - i < 0 ? 0 : 4 - i, 3 + i, 1, 1, '#2b2430');
+        if (id === 'diamond') for (let x = 4; x < 34; x += 5) { r(x, 12, 2, 2, '#5a6672'); r(x + 2, 16, 2, 2, '#5a6672'); }
+        if (id === 'truing') for (let x = 4; x < 34; x += 5) r(x, 9, 1, 10, '#4c4c54');
+        if (id === 'hana') { r(5, 13, 12, 1, '#6a5a38'); r(16, 14, 11, 1, '#6a5a38'); }
+      }
+      stoneCache[id] = c0.toDataURL();
+    }
+    return `<img class="g-stone" src="${stoneCache[id]}" alt="" />`;
   }
+
+  /* One sharpening. Coarse stones are quick and forgiving, fine ones slow and
+     exact; the numbers come from the Codex. Reading about a level helps, and so
+     does a flat stone. */
+  async function strokes(speed, stoneId, knife) {
+    const s = stoneOf(stoneId), page = level(s.tier), st = page?.stats || { speed: 5, refinement: 6 };
+    const easy = (1.16 - st.refinement * 0.028) * (page && state.readStones.has(s.tier) ? 1.12 : 1) * (hasStone('truing') ? 1.1 : 1);
+    return craft('hone', honeHint(), { img: await A.bigKnife(knife), grit: stoneId, speed, easy, bite: 1.22 - st.speed * 0.04 });
+  }
+  /* The stone that helps this edge most right now. */
+  function bestStone(edge) {
+    const mine = D.stones.filter(s => s.cap && hasStone(s.id)), ok = mine.filter(s => edge >= s.start && s.cap > edge).sort((a, b) => b.cap - a.cap);
+    return (ok[0] || mine.sort((a, b) => a.start - b.start || b.cap - a.cap)[0]).id;
+  }
+  const stoneRow = (s, small, mark = '') => `${stoneImg(s.id)}<span>${s.name}${mark}<small>${small}</small></span>`;
 
   const LEVEL = { sakai: 0.9, echizen: 1.05, seki: 1.15, sanjo: 1.25, tokyo: 1.4 };
   async function sharpenJob() {
-    const t = map.t;
-    const kind = pick([['dull', 1000, 'It crushes tomatoes. Just plain dull.'], ['dull', 1000, 'It hasn’t seen a stone for a year.'],
-      ['chipped', 400, 'My son opened a tin with it. Look at these chips!'], ['tired', 3000, 'It still cuts, but I want it to shine through fish.']]
-      .filter(k => k[1] === 1000 || G.stones.includes(k[1]) || Math.random() < 0.25));
-    await say(kind[2], 'Customer');
-    await say('Which stone do you start with?', '', true);
-    const stone = await choose(D.stones.map(s => ({ label: `${s.name}${G.stones.includes(s.id) ? '' : ' (not owned)'}`, off: !G.stones.includes(s.id), value: s.id })), { back: 'Not now' });
-    if (stone === null) return false;
-    const right = stone === kind[1];
-    if (!right) await say('Hmm, not the ideal stone, but let’s try.');
-    const pct = await strokes(LEVEL[map.town] || 1.1, stone, pick(['santoku', 'gyuto', 'nakiri', 'petty', 'deba', 'bunka']));
+    const t = map.t, fits = (k, s) => k.fit.includes(s.id) || k.fit.includes(s.tier);
+    const kind = pick(D.repairs.filter(k => D.stones.some(s => hasStone(s.id) && fits(k, s))));
+    const knife = kind.knife || pick(['santoku', 'gyuto', 'nakiri', 'petty', 'deba', 'bunka']);
+    await say(kind.line, 'Customer');
+    await say('What do you start with?', '', true);
+    const id = await choose(D.stones.filter(s => hasStone(s.id) && s.id !== 'truing').map(s => ({ value: s.id, html: stoneRow(s, s.tier === 'tool' ? 'Tool' : `${level(s.tier).name}: ${level(s.tier).stage.toLowerCase()}`) })), { wide: true, back: 'Not now' });
+    if (id === null) return false;
+    const right = fits(kind, stoneOf(id));
+    await say(right ? kind.why : `That is not the right one for this. ${kind.why}`);
+    let pct;
+    if (id === 'eraser') { D.knives[`x-job-${knife}`] = { art: [knife, ''], m: {}, at: [], price: 0 }; pct = await craft('rub', kind.rust ? 'Rub away the rust' : 'Rub the blade clean', { img: await A.bigKnife(`x-job-${knife}`) }); }
+    else if (id === 'strop') pct = await craft('hone', 'Light strokes on the leather. Stay in the green', { img: await A.bigKnife(knife), grit: 'strop', speed: LEVEL[map.town] || 1.1, easy: 1, bite: 0.6 });
+    else pct = await strokes(LEVEL[map.town] || 1.1, id, knife);
     G.stats.jobs++;
     const q = G.quest[map.town]; if (q) q.jobs = (q.jobs || 0) + 1;
     if (pct >= 0.9) G.stats.perfect++;
     track('job', { pct });
-    const pay = Math.round((120 + 480 * pct) * t.pay * (right ? 1 : 0.5) / 10) * 10;
+    const pay = Math.round((120 + 480 * pct) * t.pay * (right ? kind.pay : 0.5) / 10) * 10;
     earn(pay);
-    await say(pct >= 0.9 ? `It falls through paper! You earn ${yen(pay)}.` : pct >= 0.6 ? `Much better, thank you. You earn ${yen(pay)}.` : `Well, it is a bit sharper. You earn ${yen(pay)}.`, 'Customer');
-    if (pct >= 0.9) await luck(0.05, 'The customer comes back with an old box. “This belongs with someone like you.”');
+    await say(!right ? `Hmm. It is a little better. You earn ${yen(pay)}.` : pct >= 0.9 ? `Perfect! You earn ${yen(pay)}.` : pct >= 0.6 ? `Much better, thank you. You earn ${yen(pay)}.` : `Well, it is a bit better. You earn ${yen(pay)}.`, 'Customer');
+    if (right && pct >= 0.9) await luck(0.05, 'The customer comes back with an old box. “This belongs with someone like you.”');
     await checkGoals();
     return true;
   }
 
   async function sharpenOwn() {
     for (;;) {
-      await say(`Your best stone takes an edge to ${cap()}%. Which knife?`, '', true);
+      await say(`Your finest stone takes an edge to ${cap()}%. Which knife?`, '', true);
       const id = await choose(knifeIds().map(k => ({ value: k, off: G.knives[k] >= cap(), html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back: 'Done' });
       if (!id) return;
-      const pct = await strokes(0.95, Math.max(...G.stones.filter(s => s < 9000)), id);
-      const now = Math.max(G.knives[id], Math.round(cap() * (0.8 + 0.2 * pct)));
-      G.knives[id] = now;
-      G.stats.hones = (G.stats.hones || 0) + 1;
-      track('hone', {});
-      await say(`${knifeName(id)} is now ${now}% sharp.`);
+      for (;;) {
+        const edge = G.knives[id], best = bestStone(edge);
+        await say(`${knifeName(id)} is ${Math.round(edge)}% sharp. Which stone?`, '', true);
+        const mine = D.stones.filter(s => s.cap && hasStone(s.id)).sort((a, b) => (b.id === best) - (a.id === best));
+        const pickId = await choose(mine.map(s => ({ value: s.id, off: s.cap <= edge, html: `${stoneRow(s, s.cap <= edge ? 'Too rough for this edge now' : edge < s.start ? `Helps little: the knife needs ${s.start}% first` : `Up to ${s.cap}%`, s.id === best ? ' <b class="g-best-tag">Best now</b>' : '')}` })), { wide: true, back: 'Another knife' });
+        if (pickId === null) break;
+        const s = stoneOf(pickId), pct = await strokes(0.95, pickId, id);
+        const now = Math.round(Math.max(edge, edge < s.start ? Math.min(s.cap, edge + 4 + 10 * pct) : s.cap * (0.8 + 0.2 * pct)));
+        G.knives[id] = now;
+        G.stats.hones = (G.stats.hones || 0) + 1;
+        track('hone', {});
+        const strop = hasStone('strop') && s.cap >= 70;
+        if (strop) G.keen[id] = 6;
+        await say(`${knifeName(id)} is now ${now}% sharp.${strop ? ' You finish it on the leather strop: the next six cuts take only half as much off the edge.' : ''}`);
+        if (now >= cap() * 0.97 || bestStone(now) === pickId) break;
+      }
       if (knifeIds().every(k => G.knives[k] >= cap())) return;
     }
   }
 
   async function bench() {
-    const a = await ask('The whetstone bench. The stones are wet and ready.', '', ['Sharpen for a customer', 'Sharpen my knives'], 'Leave');
+    const a = await ask('The whetstone bench. The stones are wet and ready.', '', ['Sharpen for a customer', 'Sharpen my knives', 'Look at my whetstones'], 'Leave');
     if (a === 0) { while (await sharpenJob()) { if (await ask('Another customer is waiting. Keep going?', '', ['Next knife'], 'Stop here') === null) break; } }
     if (a === 1) await sharpenOwn();
+    if (a === 2) { el('g-say').hidden = true; await stoneWindow(); }
+  }
+
+  /* All stones by level, with the words of the Codex. In the shop you can buy. */
+  async function stoneWindow(shop = null) {
+    let keep = 0;
+    for (;;) {
+      const count = D.stones.filter(s => hasStone(s.id)).length;
+      const row = s => {
+        const own = hasStone(s.id), lock = s.gift ? 'Nobody can buy this one' : japanSeals() < s.from ? `Needs ${s.from} seal${s.from > 1 ? 's' : ''}` : '';
+        const inner = `${stoneRow(s, `${s.text}${s.cap ? ` Up to ${s.cap}%.` : ''}${!own && lock ? ` ${lock}.` : ''}`)}<em>${own ? '✓' : s.gift ? '' : yen(s.price)}</em>`;
+        return shop && !own && !lock ? `<li><button type="button" class="g-row" data-v="buy:${s.id}">${inner}</button></li>` : `<li class="${own ? 'on' : 'todo'}">${inner}</li>`;
+      };
+      const wait = panelChoice(`<h3>Whetstones</h3><div class="g-sum"><b>Yours</b><em>${count} of ${D.stones.length}</em>${fill(count, D.stones.length)}</div>${shop ? `<p>You have ${yen(G.yen)}. Tap a stone to buy it.</p>` : ''}
+        ${state.stones.map(l => `<h4>${l.name} <span lang="ja">${l.kanji}</span></h4><p class="g-lvl">${l.role}, ${l.grit}. ${l.soak}.</p><ul class="g-list">${D.stones.filter(s => s.tier === l.id).map(row).join('')}</ul><div class="g-menu"><button type="button" data-v="read:${l.id}">${state.readStones.has(l.id) ? '✓ You have read this page: the angle is easier' : 'Read the Codex page: makes the angle easier to hold'}</button></div>`).join('')}
+        <h4>Tools</h4><ul class="g-list">${D.stones.filter(s => s.tier === 'tool').map(row).join('')}</ul>`, 'Back');
+      document.querySelector('#g-panel .g-body').scrollTop = keep;
+      const v = await wait;
+      keep = panelTop;
+      if (!v) return;
+      const [what, id] = v.split(':');
+      if (what === 'read') { openStoneModal(id); await modalClosed(); continue; }
+      const s = D.stones.find(x => String(x.id) === id);
+      if (G.yen < s.price) { await say(`That one is ${yen(s.price)}. Come back when you have earned it.`, shop.name); el('g-say').hidden = true; continue; }
+      if (await panelChoice(`<h3>${s.name}</h3><div class="g-find">${stoneImg(s.id).replace('g-stone', 'g-stone big')}</div><p>${s.text}</p>${level(s.tier) ? `<p>${level(s.tier).purpose}</p>` : ''}<div class="g-menu"><button type="button" class="g-main" data-v="ok">Buy it for ${yen(s.price)}</button></div>`, 'Not now') !== 'ok') continue;
+      G.yen -= s.price; G.stones.push(s.id); hud(); GameMusic.sound('find'); save();
+    }
   }
 
   /* ---------- Cutting ---------- */
@@ -614,7 +691,8 @@
     if (!id) return null;
     const m = D.knives[id].m[tag] || 0, sharp = G.knives[id], rare = powerOf(id), known = studied(id) ? 3 : 0;
     const { q, perfect } = await slicing(knifeName(id), { kind: food.icon, speed, easy: rare.zone / D.rarity[0].zone, tier: tierOf(id) });
-    G.knives[id] = Math.max(5, sharp - rare.wear - (m === 0 ? 8 : 0));
+    G.knives[id] = Math.max(5, sharp - rare.wear * (G.keen[id] > 0 ? 0.5 : 1) - (m === 0 ? 8 : 0));
+    if (G.keen[id] > 0) G.keen[id]--;
     if (m === 3) G.stats.match++;
     track('cut', { tag, id: D.base(id), m });
     const pts = Math.round([9, 40, 58, 72][m] * (0.5 + sharp / 200) + q * 30) + (m ? rare.points + known : 0) + (perfect === 3 ? 5 : 0);
@@ -1418,16 +1496,9 @@
   }
 
   async function buyStone(p) {
-    await say('Good stones make good knives.', p.name, true);
-    const id = await choose(D.stones.map(s => {
-      const own = G.stones.includes(s.id), lock = japanSeals() < s.from;
-      return { value: s.id, off: own || lock, html: `<span>${s.name}<small>${own ? 'You own this' : lock ? `Needs ${s.from} seal${s.from > 1 ? 's' : ''}` : s.text}</small></span><em>${own ? '✓' : yen(s.price)}</em>` };
-    }), { wide: true });
-    if (!id) return;
-    const s = D.stones.find(x => x.id === id);
-    if (G.yen < s.price) { await say(`That one is ${yen(s.price)}.`, p.name); return; }
-    G.yen -= s.price; G.stones.push(id); hud();
-    await say(`You buy the ${s.name}. ${s.text}`); save();
+    el('g-say').hidden = true;
+    await stoneWindow(p);
+    await checkGoals(); save();
   }
 
   async function sellKnife(p) {
@@ -1557,12 +1628,13 @@
       const picked = await panelChoice({
         knives: () => `<h3>My knives</h3><div class="g-sum"><b>${D.rolls[G.roll].name}</b><em>${knifeIds().length} of ${capacity()}</em>${fill(knifeIds().length, capacity())}</div>
           <h4>In the roll</h4><ul class="g-list">${knifeIds().map(id => `<li><button type="button" class="g-row" data-v="${id}">${knifeImg(id)}<span>${nameTag(id)}<small>Best for ${bestFor(id)}</small></span><div class="g-edge">${Math.round(G.knives[id])}%${sharpBar(G.knives[id])}</div></button></li>`).join('')}</ul>
-          <h4>Whetstones</h4><div class="g-chips">${D.stones.map(s => `<b class="${G.stones.includes(s.id) ? 'on' : ''}">${s.id}</b>`).join('')}</div><p>With these stones your knives can reach ${cap()}%.</p>`,
+          <h4>Whetstones</h4><p>You have ${D.stones.filter(s => hasStone(s.id)).length} of ${D.stones.length} stones and tools. Your knives can reach ${cap()}%.</p><div class="g-menu"><button type="button" data-v="stones">Look at my whetstones</button></div>`,
         rare: rareList,
         seals: () => `<h3>Seals and stamps</h3>${[['Japan', D.japan, 'Earn all five to enter the Grand Knife Festival.'], ['Europe', D.west, 'Side trips. Fly from any station after Seki.']].map(([name, ids, text]) => `<h4>${name}: ${ids.filter(id => G.seals.includes(id)).length} of ${ids.length}</h4><p>${text}</p><ul class="g-seals">${ids.map(id => { const t = D.towns[id], on = G.seals.includes(id); return `<li class="${on ? 'on' : ''}"><b lang="${t.kanji ? 'ja' : 'en'}">${on ? t.kanji || t.name[0] : '?'}</b>${t.name}</li>`; }).join('')}</ul>`).join('')}`,
         ach: () => { const got = D.achievements.filter(a => G.ach.includes(a.id)), rest = D.achievements.filter(a => !G.ach.includes(a.id)); return `<h3>Achievements</h3><div class="g-sum"><b>Done</b><em>${got.length} of ${D.achievements.length}</em>${fill(got.length, D.achievements.length)}</div>${rest.length ? `<h4>Still to do</h4><ul class="g-list">${rest.map(achRow).join('')}</ul>` : ''}${got.length ? `<h4>Done</h4><ul class="g-list">${got.map(achRow).join('')}</ul>` : ''}`; }
       }[tab](), 'Back');
-      if (tab === 'knives' && picked) await knifeWindow(picked);
+      if (tab === 'knives' && picked === 'stones') await stoneWindow();
+      else if (tab === 'knives' && picked) await knifeWindow(picked);
     }
   }
 
@@ -1577,7 +1649,7 @@
         ['Go back', kbd('Esc'), 'Tap Back'], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Sound', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>${touch.matches ? `<label class="g-switch"><span>Show the wheel and the A and B buttons</span><input type="checkbox" role="switch" data-wheel ${wantsWheel() ? 'checked' : ''} /></label>` : ''}`],
       goal: ['Goals', () => cards([['seals', 'Earn the seals', 'Meet the master in each town, do the tasks, then beat the rival in a duel.'], ['journal', 'Follow the story', 'A red <b class="g-sign red">!</b> is the story of the Broken Knife. Read it again in your journal.'], ['quests', 'Help people', 'A <b class="g-sign">!</b> means a new quest. A <b class="g-sign ok">?</b> means you can finish one.'], ['games', 'Win the festival', 'Five Japanese seals let you enter the Grand Knife Festival in Tokyo.'], ['walk', 'See Europe', 'After Seki you can fly to Solingen, Thiers and Sheffield.']])],
       cut: ['Cutting', () => cards([['knives', '1. Choose the right knife', 'Every knife has foods it is best for. Look under My knives.'], ['stone', '2. Keep it sharp', 'Use the whetstone bench in any workshop. Move up and down the stone in the green lane, and turn the knife when you feel the burr.'], ['journal', 'Read the Codex', 'A knife whose Codex page you have read scores 3 more per cut. Steels you have read about can be forged.'], ['walk', '3. Follow the red line', 'Clean cuts score more. Three perfect cuts give 5 extra points.'], ['rare', '4. Look for rare knives', '★ Shiny, ★★ Holo and ★★★ Legendary score more and stay sharp longer.']])],
-      yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['anvil', 'Forge and sell', 'After Genzo has taught you, you can forge knives at the fire in any workshop.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
+      yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay. Finer stones and tools bring better paid jobs.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['anvil', 'Forge and sell', 'After Genzo has taught you, you can forge knives at the fire in any workshop.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
     };
     for (;;) {
       const v = await panelChoice(`<h3>How to play</h3><div class="g-tabs four">${Object.entries(pages).map(([id, [l]]) => `<button type="button" data-v="${id}" aria-pressed="${id === tab}">${l}</button>`).join('')}</div>${pages[tab][1]()}`, 'Back');
@@ -2075,5 +2147,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); }, true);      // before app.js sends it
   setInterval(() => { if (looping && G && unsaved && !busy) save(); }, 15000);
 
-  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, craftTest: (k, o) => new Promise(r => script(async () => r(await craft(k, 'Test', { ...o, img: o.art ? await A.bigKnife(o.art) : null })))), forge, townMapWindow, journal, menu, view: () => view, playGame, challenges, foes };
+  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, craftTest: (k, o) => new Promise(r => script(async () => r(await craft(k, 'Test', { ...o, img: o.art ? await A.bigKnife(o.art) : null })))), forge, stoneWindow, sharpenJob, sharpenOwn, townMapWindow, journal, menu, view: () => view, playGame, challenges, foes };
 })();

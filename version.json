@@ -3,6 +3,19 @@
   "builtAt": "",
   "history": [
     {
+      "version": "4.1",
+      "date": "2027-01-02",
+      "title": "Sixteen whetstones and tools",
+      "changes": [
+        "Knife Journey has 12 new stones and tools, from a rough 120 to a 10000 mirror stone, all after the five levels in the Codex",
+        "Each stone feels different: coarse stones are fast and forgiving, fine ones are slow and exact",
+        "Customers bring the problems from the Codex repair guide, such as chips, rust, a leftover burr or a blade that is too thick. Pick the right stone for full pay",
+        "Reading a whetstone page in the Codex makes the angle easier to hold on those stones",
+        "New tools: diamond plate, flattening stone, leather strop and rust eraser",
+        "Finish the story and Hana gives you her own natural stone"
+      ]
+    },
+    {
       "version": "4.0",
       "date": "2027-01-02",
       "title": "The Broken Knife",

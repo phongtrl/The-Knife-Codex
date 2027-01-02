@@ -17,8 +17,8 @@ const Craft = (() => {
   /* ---------- Sharpening on the stone ----------
      Move up and down on the stone and stay in the moving green lane: that is the
      angle. Three parts of the edge, until the burr comes; then turn the knife. */
-  const STONE = { 400: ['#8a7266', '#6a5448'], 1000: ['#c4704c', '#a0543a'], 3000: ['#d8b878', '#b8965a'], 6000: ['#ece4d0', '#cfc4a8'] };
-  function hone(host, { img, grit = 1000, speed = 1, easy = 1, calm, keys, onSound }) {
+  const STONE = { 120: ['#5c5a5e', '#414046'], 220: ['#77706c', '#585250'], 400: ['#8a7266', '#6a5448'], diamond: ['#aeb8c2', '#87929e'], 800: ['#b05a44', '#8a4434'], 1000: ['#c4704c', '#a0543a'], 2000: ['#cf9058', '#ab7040'], 3000: ['#d8b878', '#b8965a'], 5000: ['#d4c894', '#b4a670'], 6000: ['#ece4d0', '#cfc4a8'], 8000: ['#dfe6e2', '#bccac6'], 10000: ['#f6f4f0', '#dcd8e0'], hana: ['#a8a878', '#7e8058'], strop: ['#a06a42', '#7c4c2c'], truing: ['#9a9aa0', '#74747c'], eraser: ['#c8a088', '#a87c64'] };
+  function hone(host, { img, grit = 1000, speed = 1, easy = 1, bite = 1, calm, keys, onSound }) {
     if (quick()) return quick();
     const [top, low] = STONE[grit] || STONE[1000];
     const st = CutBoard.stage(host, { calm, back(c, w, h) {
@@ -34,7 +34,7 @@ const Craft = (() => {
       if (wait || over || turn > 0) return;
       const b = box(), len = Math.abs(y1 - y0) / b.sh; if (!len) return;
       const off = Math.abs((x - b.x) / (b.sw / 2) - lane()), q = clamp(1.04 - Math.max(0, off - tol) / 0.55);
-      sum += q * len; way += len; fill += len * (0.35 + 0.65 * q) / 2.3; burr[part] = clamp(fill);
+      sum += q * len; way += len; fill += len * (0.35 + 0.65 * q) / (2.3 * bite); burr[part] = clamp(fill);
       shown += ((y1 - b.y) / b.sh - shown) * 0.5;
       if (Math.random() < 0.3) { st.juice(b.x + (Math.random() - 0.5) * b.sw, y1, 'rgba(210,214,210,0.7)', 2); }
       if (fill >= 1) {
@@ -54,6 +54,8 @@ const Craft = (() => {
       c.fillStyle = '#22170f'; round(c, b.x - b.sw / 2 - 12, b.y - 10, b.sw + 24, b.sh + 24, 10); c.fill();
       let g = c.createLinearGradient(b.x - b.sw / 2, 0, b.x + b.sw / 2, 0); g.addColorStop(0, low); g.addColorStop(0.5, top); g.addColorStop(1, low); c.fillStyle = g; round(c, b.x - b.sw / 2, b.y, b.sw, b.sh, 6); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.09)'; for (let i = 0; i < 46; i++) c.fillRect(b.x - b.sw / 2 + ((i * 53) % 97) / 97 * b.sw, b.y + ((i * 71) % 89) / 89 * b.sh, 2, 2);
+      if (grit === 'diamond') { c.fillStyle = 'rgba(60,70,80,0.35)'; for (let y = 8; y < b.sh - 4; y += 14) for (let x = 8 + (y % 28 ? 0 : 7); x < b.sw - 4; x += 14) c.fillRect(b.x - b.sw / 2 + x, b.y + y, 4, 4); }
+      if (grit === 'hana') { c.strokeStyle = 'rgba(90,70,40,0.35)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(b.x - b.sw / 2, b.y + b.sh * (0.15 + i * 0.22)); c.bezierCurveTo(b.x - 30, b.y + b.sh * (0.08 + i * 0.25), b.x + 30, b.y + b.sh * (0.28 + i * 0.2), b.x + b.sw / 2, b.y + b.sh * (0.14 + i * 0.24)); c.stroke(); } }
       // The lane: where the angle is right.
       const lx = b.x + L * b.sw / 2, lw = b.sw * tol; g = c.createLinearGradient(lx - lw, 0, lx + lw, 0); g.addColorStop(0, 'rgba(110,230,130,0)'); g.addColorStop(0.3, 'rgba(110,230,130,0.55)'); g.addColorStop(0.7, 'rgba(110,230,130,0.55)'); g.addColorStop(1, 'rgba(110,230,130,0)');
       c.save(); round(c, b.x - b.sw / 2, b.y, b.sw, b.sh, 6); c.clip(); c.fillStyle = g; c.fillRect(lx - lw, b.y, lw * 2, b.sh); c.restore();
@@ -189,5 +191,5 @@ const Craft = (() => {
     return { press: () => { const w = W(), h = w * img.height / img.width; for (let i = 0; i < 9; i++) wipe((st.w - w) / 2 + w * (0.38 + 0.62 * (kp % 14) / 13), st.h / 2 - h / 2 + h * i / 8); kp++; left = count() / all; }, result: new Promise(d => { done = d; }) };
   }
 
-  return { hone, hammer, heat, rub, probe: null, test: null };
+  return { hone, hammer, heat, rub, STONE, probe: null, test: null };
 })();

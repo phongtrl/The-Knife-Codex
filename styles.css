@@ -2670,6 +2670,37 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
 .g-view { width: 100%; max-width: 480px; margin: 0 auto 0.6rem; image-rendering: pixelated; border: 3px solid var(--g-ink); border-radius: 10px; }
 .g-link { padding: 0.6rem; background: #fff; border: 1px solid #ddcdb6; border-radius: 8px; word-break: break-all; user-select: text; -webkit-user-select: text; }
 
+/* The big cities: districts, pins on the map, travel book, fish and food. */
+.g-place { position: absolute; top: 2.55rem; left: 50%; transform: translateX(-50%); z-index: 2; min-width: 168px; max-width: 76%; padding: 0.3rem 1.1rem 0.4rem; text-align: center; background: #552e24; color: #f8e8d0; border: 2px solid var(--g-ink); box-shadow: 0 0 0 2px #d8a24a, 0 5px 0 rgba(43, 36, 48, 0.3); border-radius: 8px; font-family: var(--g-pixel); pointer-events: none; } .g-place[hidden] { display: none; }
+.g-place b { display: block; font-weight: 400; font-size: 1.05rem; line-height: 1.25; } .g-place small { display: block; font-size: 0.78rem; line-height: 1.3; color: #e8c890; } .g-place.in { animation: g-place 0.32s cubic-bezier(0.2, 1.4, 0.5, 1); } @keyframes g-place { from { transform: translate(-50%, -26px); opacity: 0; } }
+.g-hud .g-fed { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; margin-right: 8px; } .g-fed .g-icon { width: 15px; height: 14px; }
+.game .g-plan .pin { width: 27px; height: 27px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; } .game .g-plan .pin::after { content: ""; position: absolute; inset: -5px; } .g-plan .pin .g-icon { width: 17px; height: 15px; } .game .g-plan .pin.star { background: #f4ead0; color: #b8443c; font-size: 0.8rem; font-weight: 700; width: 22px; height: 22px; } .game .g-plan .pin.star.on { background: #f8c860; color: #7a3a12; } .game .g-plan .pin.who { background: #a8e0a0; width: 20px; height: 20px; font-weight: 700; z-index: 1; } .g-plan .you { z-index: 2; }
+.g-rows { display: grid; margin-bottom: 0.9rem; } .game .g-rows .g-row { padding: 0.45rem 0.2rem; border-bottom: 2px dotted #c8b8a4; } .g-rows small { display: block; font-size: 0.82rem; color: #6a5c58; } .g-rows .g-icon { width: 26px; height: 24px; } .g-head { width: 30px; height: 30px; flex: none; image-rendering: pixelated; }
+.g-dot { flex: none; width: 27px; height: 27px; display: grid; place-items: center; font-style: normal; border: 2px solid #b8a898; border-radius: 50%; color: #8a7c70; } .g-dot.on { background: #f8c860; border-color: var(--g-ink); color: #7a3a12; }
+.g-shot { position: relative; margin: 0 auto 0.6rem; } .g-shot canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; background: #3a2c28; border: 3px solid var(--g-ink); border-radius: 10px; } .g-stampmark { position: absolute; right: 10px; bottom: 10px; width: 92px; height: 92px; image-rendering: pixelated; transform: rotate(-9deg); background: rgba(255, 250, 238, 0.9); border-radius: 50%; } .g-stampmark.new { animation: g-stamp 0.45s 0.35s both cubic-bezier(0.3, 1.5, 0.6, 1); } @keyframes g-stamp { from { transform: rotate(14deg) scale(2.6); opacity: 0; } }
+.g-own { font-size: 0.92rem; color: #8a5a3c; margin-bottom: 0.35rem !important; } .g-got { padding: 0.5rem 0.7rem; background: #f8e6b8; border: 2px solid #d8a24a; border-radius: 8px; font-weight: 700; }
+.g-stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 0.4rem 0.3rem; margin-bottom: 1rem; } .g-stamps > * { display: grid; justify-items: center; align-content: start; gap: 0.2rem; padding: 0.3rem 0.1rem; background: none; border: 0; text-align: center; } .g-stamps button { cursor: pointer; } .g-stamps img { width: 66px; height: 66px; image-rendering: pixelated; } .g-stamps small { font-size: 0.78rem; line-height: 1.25; color: #5a4d49; overflow-wrap: anywhere; } .g-stamps canvas { width: 72px; height: 54px; image-rendering: pixelated; } .g-stamps .off canvas { filter: brightness(0); opacity: 0.16; }
+.g-fish { width: 84px; height: 45px; flex: none; image-rendering: pixelated; } .g-fish.big { width: min(280px, 74vw); height: auto; margin: 0.5rem 0; } .g-dish { width: 54px; height: 36px; flex: none; image-rendering: pixelated; } .g-dish.big { width: 216px; height: 144px; margin: 0.3rem 0; } .g-old { width: 224px; height: 136px; image-rendering: pixelated; margin: 0.4rem 0; }
+.g-tabs.five { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } .g-tabs.five button { padding: 0 0.1rem; font-size: 0.9rem; min-height: 40px; } .g-tabs:has(:nth-child(3)):not(.five) { grid-template-columns: repeat(3, 1fr); }
+@media (prefers-reduced-motion: reduce) { .g-place.in, .g-stampmark.new { animation: none; } }
+
+.g-note:not([hidden]) + .g-place { top: 6.4rem; }
+.g-mini, .g-today { display: none; }
+/* On a computer the screen is wide: you see more of the town, and the buttons,
+   the choices and a small map sit beside it. */
+@media (min-width: 1040px) and (min-height: 640px) and (pointer: fine) {
+  .game { --h: clamp(500px, calc(100dvh - 186px), 700px); width: min(100vw - 48px, calc(var(--h) * 1.26 + 340px)); grid-template: "screen deck" var(--h) / minmax(0, 1fr) 332px; margin-top: 1rem; }
+  .g-screen { aspect-ratio: auto; border-bottom: 0; border-right: 4px solid var(--g-ink); }
+  .game .g-say { left: max(6px, calc(50% - 330px)); right: max(6px, calc(50% - 330px)); }
+  .game .g-panel { left: max(0px, calc(50% - 380px)); right: max(0px, calc(50% - 380px)); box-shadow: 0 0 0 100vmax rgba(40, 24, 20, 0.78); }
+  .game .g-plan { max-width: 580px; margin-inline: auto; }
+  .g-deck { justify-content: flex-start; } .g-deck .g-controls { position: relative; margin-top: auto; }
+  .g-dpad { grid-template: ". u ." 42px "l . r" 42px ". d ." 42px / 42px 42px 42px; } .g-dpad::before { inset: -6px; } .g-knob { width: 50px; height: 50px; margin: -25px; } .g-ab button { width: 50px; height: 50px; } .g-ab { margin-bottom: 44px; } .g-controls .g-start { position: absolute; right: 14px; bottom: 0; }
+  .game .g-mini { display: block; flex: none; width: 100%; padding: 0; background: #552e24; border: 3px solid var(--g-ink); border-radius: 10px; overflow: hidden; cursor: pointer; line-height: 0; } .g-mini canvas { width: 100%; max-height: 25vh; object-fit: contain; image-rendering: pixelated; }
+  .g-today { display: grid; gap: 0.25rem; min-height: 0; overflow: hidden; color: #f8e8d0; font-size: 0.84rem; line-height: 1.3; } .g-today b { font: 400 0.95rem/1.3 var(--g-pixel); color: #f8c860; } .g-today span { display: flex; justify-content: space-between; gap: 0.6rem; } .g-today em { flex: none; font-style: normal; color: #f8c860; } .g-today .on { opacity: 0.6; }
+  @media (max-height: 800px) { .g-today b:nth-of-type(2), .g-today b:nth-of-type(2) ~ span { display: none; } .g-mini canvas { max-height: 22vh; } }
+}
+
 /* Sound settings. */
 .g-sound { position: absolute; z-index: 4; top: 2.55rem; left: 54px; width: min(290px, calc(100% - 64px)); padding: 0.7rem 0.9rem 0.9rem; background: var(--g-paper); border: 3px solid var(--g-ink); border-radius: 12px; box-shadow: 0 0 0 2px #d8a24a, 0 10px 24px rgba(0, 0, 0, 0.4); }
 .g-sound[hidden] { display: none; } .g-sound h3 { font: 400 1.15rem/1.2 var(--g-pixel); } .g-sound .g-main { min-height: 40px; margin-top: 0.5rem; }

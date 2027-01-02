@@ -187,10 +187,11 @@ const GameArt = (() => {
     return base;
   }
 
-  function tile(c, ch, tx, ty, t, map, frame) {
+  function tile(c, ch, tx, ty, t, map, frame, bare = false) {
     const x = tx * 16, y = ty * 16, P = t.pal;
     const r = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
     const ground = () => {
+      if (bare) return;
       r(0, 0, 16, 16, P.grass);
       for (let i = 0; i < 4; i++) { const a = Math.floor(noise(tx, ty, i) * 14), b = Math.floor(noise(ty, tx, i + 9) * 14); r(a, b, 2, 1, i % 2 ? P.grassD : P.grassL); }
     };
@@ -200,7 +201,7 @@ const GameArt = (() => {
         if (ch === 'H') { for (let i = 0; i < 16; i += 4) r(i, 0, 1, 16, '#845a34'); if (map[ty - 1]?.[tx] !== 'H') r(0, 0, 16, 2, '#6a4428'); if (map[ty + 1]?.[tx] !== 'H') r(0, 14, 16, 2, '#6a4428'); break; }
         if (t.paved || t.west) { r(0, 7, 16, 1, P.pathD); r(0, 15, 16, 1, P.pathD); r(ty % 2 ? 4 : 9, 0, 1, 7, P.pathD); r(ty % 2 ? 11 : 3, 8, 1, 7, P.pathD); }
         else for (let i = 0; i < 4; i++) r(Math.floor(noise(tx, ty, i) * 14), Math.floor(noise(ty, tx, i + 3) * 14), 2, 1, P.pathD);
-        const edge = (dx, dy) => { const n = map[ty + dy]?.[tx + dx]; return n && !'=HX'.includes(n); };
+        const edge = (dx, dy) => { const n = map[ty + dy]?.[tx + dx]; return n && !'=HXOSYiN_:rz'.includes(n); };
         if (edge(0, -1)) r(0, 0, 16, 1, P.grassD); if (edge(0, 1)) r(0, 15, 16, 1, P.grassD);
         if (edge(-1, 0)) r(0, 0, 1, 16, P.grassD); if (edge(1, 0)) r(15, 0, 1, 16, P.grassD);
         break;
@@ -241,7 +242,7 @@ const GameArt = (() => {
     }
   }
 
-  const SIGN = { forge: '#b8443c', shop: '#34558a', kitchen: '#c87830', station: '#4a7a50' };
+  const SIGN = { forge: '#b8443c', shop: '#34558a', kitchen: '#c87830', station: '#4a7a50', museum: '#6a5a9a', cafe: '#8a5a3c' };
   function building(c, kind, [bx, by, bw, door], t) {
     const x = bx * 16, y = by * 16, W = bw * 16, H = 64;
     const r = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
@@ -276,6 +277,8 @@ const GameArt = (() => {
     if (kind === 'shop') { r(sx + 3, 33, 4, 2, '#6a4630'); r(sx + 7, 32, 6, 3, '#8a929a'); }
     if (kind === 'forge') { r(sx + 4, 31, 7, 3, '#4a4a54'); r(sx + 7, 34, 2, 4, '#8a5c34'); }
     if (kind === 'kitchen') { r(sx + 3, 33, 10, 2, '#b8443c'); r(sx + 4, 35, 8, 2, '#b8443c'); r(sx + 6, 30, 1, 2, '#a8a69c'); r(sx + 9, 30, 1, 2, '#a8a69c'); }
+    if (kind === 'museum') { r(sx + 3, 30, 10, 2, '#6a5a9a'); r(sx + 4, 32, 8, 1, '#8a7ab8'); [4, 7, 10].forEach(a => r(sx + a, 33, 2, 4, '#6a5a9a')); r(sx + 3, 37, 10, 1, '#6a5a9a'); }
+    if (kind === 'cafe') { r(sx + 4, 33, 6, 5, '#b8743c'); r(sx + 10, 34, 2, 2, '#b8743c'); r(sx + 5, 30, 1, 2, '#a8a69c'); r(sx + 8, 30, 1, 2, '#a8a69c'); }
     if (kind === 'station') { r(sx + 3, 31, 10, 5, '#4a7a50'); r(sx + 4, 32, 3, 2, '#d8f0f8'); r(sx + 9, 32, 3, 2, '#d8f0f8'); r(sx + 4, 36, 2, 1, INK); r(sx + 10, 36, 2, 1, INK); }
   }
 
@@ -293,6 +296,7 @@ const GameArt = (() => {
       case 'q': wall(); r(0, 5, 16, 11, '#8a929a'); r(0, 5, 16, 1, '#c0c8d0'); r(3, 2, 10, 5, '#4a4a54'); r(5, frame ? 0 : 1, 1, 1, '#ffffff'); r(9, frame ? 1 : 0, 1, 1, '#ffffff'); r(3, 9, 10, 5, '#3a3a44'); r(5, 11, 6, 2, '#f8a038'); break;
       case 'b': wall(); r(1, 3, 14, 11, '#8a5c34'); [4, 9].forEach(b => { [2, 5, 8, 11].forEach((a, i) => r(a, b, 2, 4, ['#b8443c', '#34558a', '#4a7a50', '#d89a3c'][(i + tx) % 4])); }); break;
       case 'k': floor(); r(0, 2, 16, 14, '#8a5c34'); r(0, 2, 16, 5, '#c89860'); r(0, 7, 16, 1, '#6a4428'); break;
+      case 'v': floor(); r(1, 6, 14, 10, '#6a4428'); r(1, 6, 14, 2, '#8a5c34'); r(2, 0, 12, 8, '#a8c8d4'); r(3, 1, 10, 6, '#dceef2'); r(4, 4, 6, 1, '#8a929a'); r(9, 3, 3, 2, '#6a4630'); r(3, 1, 2, 4, '#ffffff'); break;
       case 't': floor(); r(1, 3, 14, 10, '#a87848'); r(1, 3, 14, 7, '#c89860'); r(6, 5, 4, 3, '#f4f1ea'); break;
       case 'c': floor(); r(2, 2, 12, 13, '#9a6c40'); r(3, 3, 10, 4, '#c08c58'); r(2, 8, 12, 1, '#6a4428'); break;
       case 'e': floor(); r(1, 4, 14, 12, '#b8443c'); r(3, 6, 10, 8, '#d06a5c'); break;

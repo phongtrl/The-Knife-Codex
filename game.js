@@ -6,7 +6,7 @@
   const SW = 240, SH = 192, T = 16;      // kitchen and duel pictures are always this size
   let VW = SW, VH = SH;                  // the map can be taller on a phone
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  const SOLID = new Set([...'~TLDXwhsgqbktc']);
+  const SOLID = new Set([...'~TLDXwhsgqbktcRWBPMFZlNjzUvK']);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const el = id => document.getElementById(id);
   const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
@@ -29,12 +29,14 @@
   /* ---------- The save ---------- */
   function newSave(name, look) {
     return { v: 1, born: Date.now(), played: 0, name, look, town: 'sakai', room: 'forge', x: 5, y: 4, dir: 'up',
-      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, games: {}, best: {}, tale: { knife: 0, t: {}, ch: {}, guest: {} }, made: {}, keen: {}, ach: [], found: [], flags: {},
+      yen: 500, knives: {}, roll: 0, stones: [1000], seals: [], quest: {}, q: {}, pin: '', day: {}, rare: {}, luck: 0, games: {}, best: {}, tale: { knife: 0, t: {}, ch: {}, guest: {} }, made: {}, keen: {}, ach: [], found: [], sights: [], fish: {}, cats: [], halls: {}, ate: [], seen: {}, fed: 0, big: 1, flags: { cities: true },
       stats: { jobs: 0, perfect: 0, shifts: 0, duels: 0, match: 0, grass: 0, earned: 0, steps: 0 } };
   }
 
   /* Fill in anything missing so an old or damaged save can't stop the game. */
   function repair(g) {
+    // Before 6.0 the towns were small: move the chef to the same place on the big map.
+    if (!g.big && !g.room && D.cities[g.town] && Number.isFinite(g.x) && Number.isFinite(g.y)) { const [a, b] = D.cities[g.town].at; g.x += a; g.y += b; }
     const base = newSave('Chef', { ...D.keepers.kitchen, hat: 'none' });
     for (const k of Object.keys(base)) if (typeof g[k] !== typeof base[k] || Array.isArray(g[k]) !== Array.isArray(base[k])) g[k] = base[k];
     g.stats = { ...base.stats, ...g.stats };
@@ -88,7 +90,7 @@
       await say('You receive Hana’s natural stone, the finest in the game!');
     }
     for (const [town, id] of Object.entries(D.townLegend)) {
-      if (G.flags[`legend-${town}`] || !D.quests.every(q => q.town !== town || isDone(q))) continue;
+      if (G.flags[`legend-${town}`] || !D.quests.every(q => q.town !== town || q.more || isDone(q))) continue;
       G.flags[`legend-${town}`] = true;
       await say(`You have helped everyone in ${D.towns[town].name}! ${D.towns[town].master[0]} has something for you. It has waited a long time.`);
       if (!(`${id}+3` in G.knives)) await gain(`${id}+3`);
@@ -106,39 +108,22 @@
   const maps = {};
   function townMap(id) {
     if (maps[id]) return maps[id];
-    const t = { ...D.towns[id] }, p = D.plans[t.plan];
-    t.pal = A.theme(t);
-    const fx = (x, w = 1) => t.flip ? p.w - x - w : x;
-    const g = Array.from({ length: p.h }, (_, y) => Array.from({ length: p.w }, (_, x) => (x === 0 || y === 0 || x === p.w - 1 || y === p.h - 1) ? 'T' : '.'));
-    p.ops.forEach(([ch, x, y, w, h]) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) g[y + j][fx(x, w) + i] = ch; });
-    const b = {}, doors = {};
-    Object.entries(p.b).forEach(([kind, [x, y, w, d]]) => {
-      b[kind] = [fx(x, w), y, w, t.flip ? w - 1 - d : d];
-      const [bx, by, bw, bd] = b[kind];
-      for (let j = 0; j < 4; j++) for (let i = 0; i < bw; i++) g[by + j][bx + i] = 'X';
-      g[by + 3][bx + bd] = 'O';
-      doors[`${bx + bd},${by + 3}`] = kind;
-    });
-    const spot = ([x, y]) => [fx(x), y];
-    const people = [{ at: spot(p.rival), look: t.rival[1], role: 'rival', name: t.rival[0] },
-      ...p.folk.map((at, i) => ({ at: spot(at), look: D.people[id][i][1], role: 'folk', i, name: D.people[id][i][0] }))];
-    const m = { id, town: id, room: '', t, w: p.w, h: p.h, g: g.map(r => r.join('')), b, doors, people, finds: p.finds.map(spot) };
-    m.base = [0, 1].map(frame => paint(m, frame));
-    return maps[id] = m;
+    const t = { ...D.towns[id], town: id, pal: A.theme(D.towns[id]) }, p = P.plan(id);
+    const people = [{ at: p.rival, look: t.rival[1], role: 'rival', name: t.rival[0] },
+      ...p.folk.map((at, i) => ({ at, look: D.people[id][i][1], role: 'folk', i, name: D.people[id][i][0] })), ...P.people(id, p)];
+    return maps[id] = { ...p, id, town: id, room: '', t, people };
+  }
+  /* The ground of a town, painted when it is needed. Only one town at a time
+     stays in memory: these pictures are big. */
+  function baseOf(id, frame = 0) {
+    const m = townMap(id);
+    if (!m.base) { Object.values(maps).forEach(x => { if (!x.room) x.base = null; }); m.base = [0, 1].map(f => { const c0 = A.canvas(m.w * T, m.h * T); P.ground(c0.getContext('2d'), m, m.t, f); return c0; }); }
+    return m.base[frame];
   }
 
   function folkLook(id, i) {
     const n = [...id].reduce((a, c) => a + c.charCodeAt(0), i * 37), L = D.look;
     return { skin: n % 6, hair: L.hair[n % 10], hairColor: (n * 3) % 8, top: L.top[(n + i) % 5], topColor: (n * 7) % 8, eyes: n % 6, face: i ? 'happy' : 'calm', hat: n % 4 === 0 ? 'cap' : 'none', body: L.body[n % 3] };
-  }
-
-  function paint(m, frame) {
-    const c0 = A.canvas(m.w * T, m.h * T), c = c0.getContext('2d');
-    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) A.tile(c, m.g[y][x], x, y, m.t, m.g, frame);
-    Object.values(m.b).forEach(([x, y, w]) => { c.fillStyle = 'rgba(30,24,50,0.2)'; c.fillRect((x + w) * T, y * T + 16, 7, 50); c.fillRect(x * T + 4, (y + 4) * T, w * T, 4); });
-    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.g[y][x] === 'T') { c.fillStyle = 'rgba(30,24,50,0.16)'; c.fillRect(x * T + 2, y * T + 13, 15, 3); }
-    Object.entries(m.b).forEach(([kind, b]) => A.building(c, kind, b, m.t));
-    return c0;
   }
 
   function roomMap(town, room) {
@@ -147,7 +132,7 @@
     const t = { ...D.towns[town] }, g = D.rooms[room];
     const people = room === 'forge'
       ? [{ at: [5, 3], look: t.master[1], role: 'master', name: t.master[0] }]
-      : [{ at: [4, 2], look: D.keepers[room], role: room, name: room === 'shop' ? 'Shopkeeper' : 'Head cook' }];
+      : room === 'museum' || room === 'cafe' ? P.keepers(town, room) : [{ at: [4, 2], look: D.keepers[room], role: room, name: room === 'shop' ? 'Shopkeeper' : 'Head cook' }];
     const m = { id, town, room, t, w: g[0].length, h: g.length, g, people, doors: {}, finds: [] };
     m.base = [0, 1].map(frame => {
       const c0 = A.canvas(m.w * T, m.h * T), c = c0.getContext('2d');
@@ -159,10 +144,12 @@
 
   function enter(town, room, x, y, dir) {
     map = room ? roomMap(town, room) : townMap(town);
+    fitView();
     route = null;
     Object.assign(me, { x, y, dir, px: x * T, py: y * T, moving: 0 });
     if (G) syncGuest();
-    point = null; hurry = false;      // a new place: point again
+    point = null; hurry = rush = false;      // a new place: point again
+    if (G) P.arrived();
     hud(); goal();
   }
   function atDoor(town, kind) {
@@ -206,11 +193,14 @@
 
   const personAt = (x, y) => map.people.find(p => p.at[0] === x && p.at[1] === y);
   const at = (x, y) => map.g[y]?.[x] ?? 'X';
-  const blocked = (x, y) => SOLID.has(at(x, y)) || !!personAt(x, y);
+  /* People who walk around step aside, so they never block the way. */
+  const loose = p => p?.role === 'walker' && !p.still;
+  const blocked = (x, y) => { if (SOLID.has(at(x, y))) return true; const p = personAt(x, y); return !!p && !loose(p); };
 
   /* ---------- Walking ---------- */
   /* ---------- Pointing: hold a finger on the map and the chef follows it ---------- */
   let point = null;              // { id, x, y, t, lead }: where the finger is on the screen
+  let bump = 0, rush = false;    // pushing against somebody; on the way from the town map
   let hurry = false;             // run when the finger is far away, or the way is long
   function lead() {
     if (!point?.lead) return null;
@@ -227,7 +217,7 @@
   function walk(dt) {
     if (trans && trans.t < trans.half * 1.75) return;      // wait until the chef can be seen
     if (me.moving > 0) {
-      const sp = (fast || hurry ? 0.15 : 0.092) * dt;
+      const sp = (rush ? 0.23 : fast || hurry ? 0.15 : 0.092) * dt;
       me.moving = Math.max(0, me.moving - sp);
       const [dx, dy] = DIRS[me.dir];
       me.px = me.x * T - dx * me.moving; me.py = me.y * T - dy * me.moving;
@@ -238,15 +228,19 @@
     if (busy || trans) return;
     const led = held.length ? null : lead();
     if (!held.length && !route && !point?.lead) hurry = false;
+    if (!route) rush = false;
     if (!held.length && !point?.lead && route) { followRoute(); if (!route || busy) return; }
     let dir = held[held.length - 1] || led || (point?.lead ? null : route?.steps.shift());
-    if (!dir) return;
+    if (!dir) { bump = 0; return; }
     // Two directions at once: when one is blocked, slide along the other.
     const free = d => !blocked(me.x + DIRS[d][0], me.y + DIRS[d][1]);
     if (held.length > 1 && !free(dir) && free(held[held.length - 2])) dir = held[held.length - 2];
     me.dir = dir;
     const [dx, dy] = DIRS[dir];
     if (blocked(me.x + dx, me.y + dy)) return;
+    const other = personAt(me.x + dx, me.y + dy);
+    if (other) { bump += dt; if (held.length && bump < 340) return; P.swap(other, me.x, me.y); }
+    bump = 0;
     me.x += dx; me.y += dy; me.moving = T; me.step = me.step === 1 ? 2 : 1;
   }
 
@@ -256,20 +250,22 @@
 
   /* Shortest way to a tile, around doors, and around tall grass if possible. */
   function findWay(tx, ty, grass = false) {
-    const seen = new Set([`${me.x},${me.y}`]), queue = [[me.x, me.y, []]];
-    while (queue.length) {
-      const [x, y, steps] = queue.shift();
-      if (x === tx && y === ty) return steps;
-      for (const d in DIRS) {
-        const a = x + DIRS[d][0], b = y + DIRS[d][1], k = `${a},${b}`;
-        if (seen.has(k) || blocked(a, b)) continue;
-        seen.add(k);
-        const goal = a === tx && b === ty;
-        if (!goal && (map.doors[k] || at(a, b) === 'e' || (!grass && at(a, b) === ','))) continue;
-        queue.push([a, b, [...steps, d]]);
+    const W = map.w, from = new Int32Array(W * map.h).fill(-1), start = me.y * W + me.x, end = ty * W + tx, queue = [start], names = Object.keys(DIRS);
+    if (tx < 0 || ty < 0 || tx >= W || ty >= map.h) return null;
+    from[start] = start;
+    for (let i = 0; i < queue.length && from[end] < 0; i++) {
+      const k = queue[i], x = k % W, y = (k - x) / W;
+      for (const d of names) {
+        const a = x + DIRS[d][0], b = y + DIRS[d][1], n = b * W + a;
+        if (a < 0 || b < 0 || a >= W || b >= map.h || from[n] >= 0 || blocked(a, b)) continue;
+        if (n !== end && (map.doors[`${a},${b}`] || at(a, b) === 'e' || (!grass && at(a, b) === ','))) continue;
+        from[n] = k; queue.push(n);
       }
     }
-    return grass ? null : findWay(tx, ty, true);
+    if (from[end] < 0) return grass ? null : findWay(tx, ty, true);
+    const steps = [];
+    for (let k = end; k !== start; k = from[k]) { const d = k - from[k]; steps.push(d === 1 ? 'right' : d === -1 ? 'left' : d === W ? 'down' : 'up'); }
+    return steps.reverse();
   }
 
   const tileAt = (fx, fy) => [Math.floor((fx * VW + view.x) / T), Math.floor((fy * VH + view.y) / T)];
@@ -277,18 +273,19 @@
     const ch = at(tx, ty);
     // A building: walk to its door.
     if (ch === 'X' && !map.room) {
-      const b = Object.values(map.b).find(([x, y, w]) => tx >= x && tx < x + w && ty >= y && ty < y + 4);
-      if (!b) return;
-      tx = b[0] + b[3]; ty = b[1] + 3;
+      const house = map.houses.find(({ box: [x, y, w, , h = 4] }) => tx >= x && tx < x + w && ty >= y && ty < y + h), b = Object.values(map.b).find(([x, y, w]) => tx >= x && tx < x + w && ty >= y && ty < y + 4);
+      if (!b && !house) return;
+      [tx, ty] = b ? [b[0] + b[3], b[1] + 3] : house.at;
     }
-    if (!blocked(tx, ty)) {
+    if (!blocked(tx, ty) && !personAt(tx, ty)) {
       const steps = findWay(tx, ty);
       route = steps && { steps, x: tx, y: ty };
       hurry = pointing && steps?.length > 5;
       return;
     }
     // Something to use or someone to talk to: stand next to it, or across the counter.
-    const usable = personAt(tx, ty) || 'gshq~k'.includes(at(tx, ty));
+    const who = personAt(tx, ty), usable = who || 'gshq~klNvj'.includes(at(tx, ty)) || P.sightAt(tx, ty) || P.markAt(tx, ty);
+    if (who?.role === 'walker') who.wait = 9000;      // they wait for you
     if (!usable) { route = null; return; }
     if (at(tx, ty) === 'k' && personAt(tx, ty - 1)) ty -= 1;
     const spots = Object.entries(DIRS).flatMap(([face, [dx, dy]]) => [1, 2].filter(n => n === 1 || at(tx - dx, ty - dy) === 'k')
@@ -315,6 +312,7 @@
   function arrive() {
     G.stats.steps++; unsaved = true;
     const ch = at(me.x, me.y), key = `${me.x},${me.y}`;
+    P.arrived();
     if (map.room && ch === 'e') { GameMusic.sound('door'); passage(() => { atDoor(map.town, map.room); stepIn(); save(); }); return; }
     const door = map.doors[key];
     if (door === 'station') { me.y += 1; me.py = me.y * T; me.dir = 'down'; script(station); return; }
@@ -352,6 +350,7 @@
     if (!faces.Kiyomi) { Object.values(D.towns).forEach(t => { faces[t.master[0]] = t.master[1]; faces[t.rival[0]] = t.rival[1]; }); Object.values(D.people).flat().forEach(([n, l]) => { faces[n] = l; }); Object.assign(faces, { 'Head cook': D.keepers.kitchen, Shopkeeper: D.keepers.shop, Kiyomi: KIYOMI, 'Champion Kiyomi': KIYOMI, Visitor: { skin: 1, hair: 'short', hairColor: 3, top: 'jacket', topColor: 4, eyes: 2, face: 'happy', hat: 'none', body: 'broad' } }); }
     return faces[who] || null;
   }
+  const setFace = (name, look) => { faceOf(name); faces[name] = look; };
 
   /* Say something and wait for A. With `hold`, the text stays and we go on. */
   function say(text, who = '', hold = false) {
@@ -741,7 +740,7 @@
     const ids = knifeIds();
     const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back, confirm: k => `Cut with ${escapeHtml(knifeName(k))}` });
     if (!id) return null;
-    const done = await slicing(knifeName(id), { kind: food.icon, speed, easy: powerOf(id).zone / D.rarity[0].zone, tier: tierOf(id) });
+    const done = await slicing(knifeName(id), { kind: food.icon, speed, easy: powerOf(id).zone / D.rarity[0].zone * (G.fed > 0 ? 1.18 : 1), tier: tierOf(id) });
     if (!done) return cut(tag, food, speed, back);
     const m = D.knives[id].m[tag] || 0, sharp = G.knives[id], rare = powerOf(id), known = studied(id) ? 3 : 0;
     const { q, perfect } = done;
@@ -749,7 +748,8 @@
     if (G.keen[id] > 0) G.keen[id]--;
     if (m === 3) G.stats.match++;
     track('cut', { tag, id: D.base(id), m });
-    const pts = Math.round([9, 40, 58, 72][m] * (0.5 + sharp / 200) + q * 30) + (m ? rare.points + known : 0) + (perfect === 3 ? 5 : 0);
+    const pts = Math.round([9, 40, 58, 72][m] * (0.5 + sharp / 200) + q * 30) + (m ? rare.points + known : 0) + (perfect === 3 ? 5 : 0) + (m && G.fed > 0 ? 4 : 0);
+    if (G.fed > 0) { G.fed--; hud(); }
     if (scene && m && tierOf(id)) scene.spark = { from: performance.now(), tier: tierOf(id) };
     return { pts, m, id, sharp, perfect };
   }
@@ -844,7 +844,7 @@
   function goal() {
     const box = el('g-goal');
     marks();
-    if (!G) { box.textContent = ''; return; }
+    if (!G) { box.textContent = ''; el('g-today').innerHTML = ''; return; }
     const pin = D.quests.find(x => x.id === G.pin && active(x));
     const t = D.towns[map.town], q = G.quest[map.town] || {};
     let text;
@@ -856,6 +856,7 @@
     else if (map.town === 'tokyo' && !G.flags.champion) text = 'Enter the Grand Knife Festival with Arata.';
     else { const next = D.japan.find(x => !G.seals.includes(x)); const r = D.restore[G.tale.knife]; text = next ? `Take the train from the station to ${D.towns[next].name}.` : r ? `Take the broken knife to ${r.by} in ${D.towns[r.town].name}.` : G.flags.champion ? 'Free play: collect every knife and stamp.' : 'Go to Arata in Tokyo for the Grand Knife Festival.'; }
     const n = D.quests.filter(active).length;
+    el('g-today').innerHTML = P.daily();
     box.innerHTML = `<span><b>Goal</b> ${escapeHtml(text)}</span><em>Quests${n ? ` ${n}` : ''}</em>`;
   }
 
@@ -958,7 +959,7 @@
   /* ---------- Quests ----------
      G.q holds one number per quest: how far you are, or -1 when it is done. */
   const keyOf = p => p.role === 'folk' ? `f${p.i}` : p.role === 'guest' ? 'ren' : p.role === 'kitchen' ? 'cook' : p.role;
-  const whoIs = (town, key) => key === 'cook' ? 'the head cook' : key[0] === 'f' ? D.people[town][key[1]][0] : D.towns[town][key][0];
+  const whoIs = (town, key) => key === 'cook' ? 'the head cook' : key === 'curator' ? `the curator of the ${D.halls[town].name}` : key === 'host' ? `the cook of the ${D.eat[town].name}` : /^f\d/.test(key) ? D.people[town][key[1]][0] : D.towns[town][key][0];
   const giver = q => whoIs(q.town, q.by);
   const isDone = q => G.q[q.id] === -1;
   const active = q => G.q[q.id] >= 0;
@@ -970,6 +971,9 @@
   const target = q => q.type === 'sharp' ? q.args[1] : ['cut', 'use'].includes(q.type) ? q.args[1] : typeof q.args[0] === 'number' && !['score', 'margin'].includes(q.type) ? q.args[0] : 1;
   function reached(q) {
     if (q.type === 'own') return q.args[0].some(owns) ? 1 : 0;
+    if (q.type === 'sights') return Math.min(P.seenIn(q.town), q.args[0]);
+    if (q.type === 'cat') return G.cats.includes(q.town) ? 1 : 0;
+    if (q.type === 'catch') return G.q[q.id] > 0 ? 1 : 0;
     if (q.type === 'sharp') return q.args[0] === 'any' ? Math.max(...Object.values(G.knives)) : Math.max(0, ...knifeIds().filter(k => D.base(k) === q.args[0]).map(k => G.knives[k]));
     return Math.min(G.q[q.id] || 0, target(q));
   }
@@ -982,6 +986,8 @@
       cut: () => `Cut ${TAGS[a]} ${b} times with a good knife for it${n}`, use: () => `Use a ${knifeName(a)} on food it is good for, ${b} times${n}`,
       own: () => `Own a ${a.map(knifeName).join(' or ')}`, sharp: () => `Have ${a === 'any' ? 'any knife' : `a ${knifeName(a)}`} at ${b}% or more`,
       dish: () => `Cut ${TAGS[a]} for ${giver(q)} and get ${b} points`, quiz: () => `Answer ${giver(q)}’s question`,
+      fish: () => `Catch ${a} fish ${here}${n}`, catch: () => `Catch a ${D.fish[a].name.toLowerCase()} ${here}`, round: () => `Sharpen knives at ${a} front doors ${here}${n}. Look for the knife sign`, rust: () => `Buy ${a === 1 ? 'an old knife' : `${a} old knives`} at a stall ${here} and make ${a === 1 ? 'it' : 'them'} like new${n}`,
+      sights: () => `Find ${a} sights ${here}${n}`, cat: () => `Find the cat of ${D.towns[q.town].name}`, meal: () => `Eat ${D.eat[q.town].dish.toLowerCase()} at the ${D.eat[q.town].name}`,
       bring: () => `Take the ${c} to ${whoIs(a, b)} in ${D.towns[a].name}`, lost: () => `${G.q[q.id] ? 'Bring back' : 'Find'} the ${a} ${G.q[q.id] ? '' : `in the tall grass ${here}`}`.trim() }[q.type]();
   }
 
@@ -998,8 +1004,8 @@
       if (!active(q) || ready(q)) continue;
       const [a, b] = q.args, here = q.town === map.town;
       const hit = { jobs: what === 'job' && here, perfect: what === 'job' && d.pct >= 0.9, hone: what === 'hone', shifts: what === 'shift' && here, grass: what === 'grass' && here,
-        score: what === 'shift' && here && d.points >= a, duel: what === 'duel' && here, margin: what === 'duel' && here && d.margin >= a,
-        cut: what === 'cut' && d.tag === a && d.m >= 2, use: what === 'cut' && d.id === a && d.m >= 2 }[q.type];
+        score: what === 'shift' && here && d.points >= a, duel: what === 'duel' && here, margin: what === 'duel' && here && d.margin >= a, 
+        fish: what === 'fish' && here, catch: what === 'fish' && d.id === a, round: what === 'round' && here, rust: what === 'rust' && here, meal: what === 'meal' && here, cut: what === 'cut' && d.tag === a && d.m >= 2, use: what === 'cut' && d.id === a && d.m >= 2 }[q.type];
       if (!hit) continue;
       G.q[q.id]++;
       if (ready(q)) note(`Quest ready: ${q.name}`);
@@ -1065,23 +1071,24 @@
     if (now) {
       if (ready(now)) { await say(now.thanks, p.name); await finish(now); return true; }
       if (onTheSpot(now)) {
-        if (await ask(now.ask, p.name, [now.type === 'quiz' ? 'Answer' : 'Cut it now'], 'Later') === null) return p.role === 'folk';
+        if (await ask(now.ask, p.name, [now.type === 'quiz' ? 'Answer' : 'Cut it now'], 'Later') === null) return p.role === 'folk' && p.i < 2;
         await attempt(now, p);
         return true;
       }
-      if (p.role !== 'folk') return false;      // they have other things to offer
+      if (p.role !== 'folk' || p.i === 2 && !G.flags.rod || p.i === 3) return false;      // they have other things to offer
       await say(`How is it going? ${goalText(now)}.`, p.name);
       return true;
     }
     const q = list.find(offered);
     if (!q) return false;
-    if (await ask(q.ask, p.name, [{ quiz: 'Answer', dish: 'Cut it now' }[q.type] || 'I’ll do it'], 'Not now') === null) return p.role === 'folk';
+    if (await ask(q.ask, p.name, [{ quiz: 'Answer', dish: 'Cut it now' }[q.type] || 'I’ll do it'], 'Not now') === null) return p.role === 'folk' && p.i < 2;
     G.q[q.id] = 0;
+    if ((q.type === 'fish' || q.type === 'catch') && !G.flags.rod) await P.rod(p);
     if (onTheSpot(q)) { await attempt(q, p); return true; }
     if (ready(q)) { await say(q.thanks, p.name); await finish(q); return true; }
     el('g-say').hidden = true;
     await questCard(q);
-    return p.role !== 'kitchen';
+    return p.role !== 'kitchen' && p.role !== 'host' && !(p.role === 'folk' && p.i === 3);      // these go on with their work
   }
 
   /* ! has a quest for you, ? is waiting for something you can do now. */
@@ -1372,23 +1379,9 @@
 
   /* ---------- Town map ---------- */
   let goNext = null;      // what to do when the window is closed
-  async function townMapWindow() {
-    const m = townMap(map.town), pct = (x, y) => `left:${(x + 0.5) / m.w * 100}%;top:${(y + 0.5) / m.h * 100}%`;
-    const names = { forge: 'Workshop', shop: 'Shop', kitchen: 'Kitchen', station: 'Station' }, [hx, hy] = map.room ? Object.entries(m.doors).find(([, k]) => k === map.room)[0].split(',').map(Number) : [me.x, me.y];
-    const inside = { forge: 'master', kitchen: 'cook' };
-    const wait = panelChoice(`<h3>${m.t.name}${m.t.kanji ? ` <span lang="ja">${m.t.kanji}</span>` : ''}</h3><p>Tap a place or a person to walk there.</p><div class="g-plan" style="aspect-ratio:${m.w}/${m.h}"><canvas width="${m.w * T}" height="${m.h * T}"></canvas>
-      ${Object.entries(m.doors).map(([k, kind]) => { const [x, y] = k.split(',').map(Number); return `<button type="button" class="place" data-v="${x},${y}" style="${pct(x, m.b[kind][1] + 0.4)}">${names[kind]}${inside[kind] && storyWaits(inside[kind]) ? ' <i>!</i>' : ''}</button>`; }).join('')}
-      ${m.people.map(p => `<button type="button" class="who" data-v="${p.at}" style="${pct(p.at[0], p.at[1] - 1.1)}">${p.name}${p.mark ? ` <i>${p.mark === '?' ? '?' : '!'}</i>` : ''}</button>`).join('')}
-      <span class="you" style="${pct(hx, hy)}">You</span></div><p>${escapeHtml(D.towns[map.town].about)}</p>`, 'Back');
-    const c = document.querySelector('.g-plan canvas').getContext('2d');
-    c.drawImage(m.base[0], 0, 0); for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.g[y][x] === 'T') A.tree(c, x, y, m.t);
-    m.people.forEach(p => c.drawImage(A.person(p.look, 'down'), p.at[0] * T, p.at[1] * T - 9));
-    const v = await wait;
-    if (!v) return false;
-    const [x, y] = v.split(',').map(Number);
-    goNext = () => { if (map.room) passage(() => { atDoor(map.town, map.room); stepIn(); save(); }).then(() => goTo(x, y)); else goTo(x, y); hurry = true; };
-    return true;
-  }
+  const townMapWindow = () => P.mapWindow();
+  /* Walk from the map to a place, also out of a room. */
+  function walkTo(x, y) { goNext = () => { const go = () => { goTo(x, y); hurry = true; rush = true; }; if (map.room) passage(() => { atDoor(map.town, map.room); stepIn(); save(); }).then(go); else go(); }; }
 
   /* ---------- Challenge a friend: the score travels in a link ---------- */
   async function share(g, score) {
@@ -1594,15 +1587,21 @@
     const p = personAt(x, y), ch = at(x, y);
     if (p) {
       p.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[me.dir];
-      const act = { master, rival, shop, guest: async () => { await storyTalk('ren'); }, folk: async q => { if (!await parcel(q) && !await storyTalk(`f${q.i}`) && !await favours(q)) await say(map.t.folk[q.i], q.name); },
+      const act = { master, rival, shop, guest: async () => { await storyTalk('ren'); }, folk: async q => { if (!await parcel(q) && !await storyTalk(`f${q.i}`) && !await favours(q)) await P.folk(q); }, walker: P.walker, cat: P.cat, animal: P.animal, curator: P.curator, host: P.host,
         kitchen: async q => { if (await storyTalk('cook') || await favours(q)) return; if (await ask('We are short of hands! Work a shift? You need your own knives.', q.name, ['Work a shift'], 'Not today') !== null) await shift(); } }[p.role];
-      script(async () => { await act(p); p.dir = 'down'; });
+      script(async () => { await act(p); if (p.role !== 'walker') p.dir = 'down'; else p.wait = 1500; });
     } else if (stepNow()?.at === `spot:${ch}`) script(() => storyTalk(`spot:${ch}`));
+    else if (P.sightAt(x, y)) script(() => P.sight(P.sightAt(x, y)));
+    else if (ch === 'N') script(() => P.door(x, y));
+    else if (ch === 'v') script(() => P.exhibit((x - 2) / 2));
+    else if (ch === 'j') script(() => say(pick(['You sit down for a moment. A light wind, and nobody needs anything from you.', 'You sit down. Somewhere, somebody is sharpening a knife.', 'You sit down and watch the people.'])));
+    else if (!map.room && ch === 'q') script(() => say('Warm! You put your hands in the hot spring. They feel like new.'));
     else if (ch === 'g') script(bench);
     else if (ch === 's') script(() => say(map.room === 'shop' ? 'Rows of blades. Talk to the shopkeeper to buy one.' : 'Finished blades, waiting for their handles.'));
     else if (ch === 'h') script(() => G.tale.t.echizen === -1 ? forge() : say('The forge glows orange. You don’t know how to use it yet. Genzo in Echizen does.'));
     else if (ch === 'q') script(() => say('Broth simmers on the stove. It smells wonderful.'));
-    else if (ch === '~') script(() => say('The water is clear and cold. Perfect for whetstones.'));
+    else if (P.markAt(x, y)) script(() => P.thing(P.markAt(x, y)[0]));
+    else if (ch === '~' || ch === 'l') script(ch === 'l' ? () => say('Carp swim under the lilies. Nobody fishes in this pond.') : P.water);
   }
 
   /* ---------- Panels: menu, creator, title ---------- */
@@ -1632,6 +1631,9 @@
     walk: ['#5ab07a', '.....#.....', '....#+#....', '...#+++#...', '..##+#+##..', '.#++#-#++#.', '..##+#+##..', '...#+++#...', '....#+#....', '.....#.....', '...........'],
     map: ['#8ac070', '###########', '#++++-+++##', '#++++-++++#', '#+##+-++++#', '#+##+--+++#', '#+++++-+##.', '#++++--#+#.', '#+++--+###.', '#+++-++++##', '###########'],
     journal: ['#b8443c', '.#########.', '#++++#++++#', '#+---#---+#', '#+---#---+#', '#+-##-##-+#', '#+---#---+#', '#+-##-##-+#', '#+---#---+#', '#++++#++++#', '.#########.'],
+    book: ['#4a8a8a', '...........', '.#########.', '#+++++++++#', '#+--+++--+#', '#+--+++--+#', '#++++#++++#', '#+++#-#+++#', '#++++#++++#', '#+++++++++#', '.#########.'],
+    cafe: ['#e8e0d0', '...#..#....', '....#..#...', '...#..#....', '...........', '#########..', '#+++++++###', '#+++++++#.#', '#+++++++###', '.#+++++#...', '..#####....'],
+    fish: ['#5aa0c8', '...........', '...........', '..####...##', '.#++++#.#+#', '#+#++++##+#', '#+++++++++#', '#++++++##+#', '.#++++#.#+#', '..####...##', '...........'],
     anvil: ['#7a8494', '...........', '##########.', '#++++++++##', '.##+++++#+#', '...#+++####', '...#+++#...', '...#+++#...', '..#+++++#..', '.#+++++++#.', '.#########.'],
     yen: ['#f2b632', '...#####...', '..#+++++#..', '.#+#+++#+#.', '#+++#+#+++#', '#++#####++#', '#++++#++++#', '#++#####++#', '.#+++#+++#.', '..#+++++#..', '...#####...'],
     stone: ['#a8b4c0', '...........', '..########.', '.#------##.', '#------#+#.', '########+#.', '#++++++#+#.', '#++++++#+#.', '#++++++##..', '########...', '...........']
@@ -1658,6 +1660,7 @@
           ${tile('quests', 'Quests', `${questsDone()} of ${questsAll()} done`)}
           ${tile('journal', 'Journal', G.flags.reunion ? 'The story so far' : storyPlace())}
           ${tile('map', 'Town map', map.t.name)}
+          ${tile('book', 'Travel book', `${G.sights.length} sights, ${Object.keys(G.fish).length} fish, ${G.cats.length} cats`)}
           ${tile('games', 'Challenge a chef', `${Object.keys(G.games).length} of ${foes().length * Object.keys(GAMES).length} won`)}
           ${tile('knives', 'My knives', `${knifeIds().length} of ${capacity()} in the roll`)}
           ${tile('rare', 'Rare knives', `${Object.keys(G.rare).length} of ${D.bases.length * 3} found`)}
@@ -1684,6 +1687,7 @@
       const achRow = a => `<li class="${G.ach.includes(a.id) ? 'on' : 'todo'}"><span>${G.ach.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></span><em>${yen(a.yen)}</em></li>`;
       if (tab === 'map') { if (await townMapWindow()) return; continue; }
       if (tab === 'journal') { await journal(); continue; }
+      if (tab === 'book') { await P.book(); continue; }
       const picked = await panelChoice({
         knives: () => `<h3>My knives</h3><div class="g-sum"><b>${D.rolls[G.roll].name}</b><em>${knifeIds().length} of ${capacity()}</em>${fill(knifeIds().length, capacity())}</div>
           <h4>In the roll</h4><ul class="g-list">${knifeIds().map(id => `<li><button type="button" class="g-row" data-v="${id}">${knifeImg(id)}<span>${nameTag(id)}<small>Best for ${bestFor(id)}</small></span><div class="g-edge">${Math.round(G.knives[id])}%${sharpBar(G.knives[id])}</div></button></li>`).join('')}</ul>
@@ -1707,11 +1711,12 @@
         ['Walk', `${kbd('W A S D')}<br>or click the map`, 'Tap a place, or hold and lead'], ['Run', `Hold ${kbd('Shift')}`, 'Point far away'], ['Talk or use', `${kbd('E')} or click`, 'Tap the person or thing'],
         ['Go back', kbd('Esc'), 'Tap Back'], ['Menu', kbd('M'), kbd('Menu')], ['Quest list', kbd('J'), 'Tap the goal line'], ['Sound', 'Click ♪', 'Tap ♪']].map(([a, b, c]) => `<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>${touch.matches ? `<label class="g-switch"><span>Show the wheel and the A and B buttons</span><input type="checkbox" role="switch" data-wheel ${wantsWheel() ? 'checked' : ''} /></label>` : ''}`],
       goal: ['Goals', () => cards([['seals', 'Earn the seals', 'Meet the master in each town, do the tasks, then beat the rival in a duel.'], ['journal', 'Follow the story', 'A red <b class="g-sign red">!</b> is the story of the Broken Knife. Read it again in your journal.'], ['quests', 'Help people', 'A <b class="g-sign">!</b> means a new quest. A <b class="g-sign ok">?</b> means you can finish one.'], ['games', 'Win the festival', 'Five Japanese seals let you enter the Grand Knife Festival in Tokyo.'], ['walk', 'See Europe', 'After Seki you can fly to Solingen, Thiers and Sheffield.']])],
+      explore: ['Explore', () => cards([['map', 'Open the town map', 'Clouds hide the parts you have not seen. Tap a place, and the chef runs there.'], ['book', 'Collect stamps', 'Five sights in every town. Look for the small signs and the famous buildings.'], ['fish', 'Go fishing', 'Somebody by the water has a spare rod. Hold to pull, and let go when the fish runs.'], ['stone', 'Knock on doors', 'A knife sign over a door means: please sharpen mine. Three doors in every town, every day.'], ['knives', 'Save old knives', 'One rusty knife a day at the stall in every town. Clean it, sharpen it, then keep it or sell it.'], ['seals', 'Visit the museums', 'Four glass cases in each, with pages from the Codex.'], ['cafe', 'Eat something local', 'The next 6 foods you cut are easier and score 4 more.'], ['search', 'Find the cats', 'One hides in every town. People may have seen it.']])],
       cut: ['Cutting', () => cards([['knives', '1. Choose the right knife', 'Every knife has foods it is best for. Look under My knives.'], ['stone', '2. Keep it sharp', 'Use the whetstone bench in any workshop. Move up and down the stone in the green lane, and turn the knife when you feel the burr.'], ['journal', 'Read the Codex', 'A knife whose Codex page you have read scores 3 more per cut. Steels you have read about can be forged.'], ['walk', '3. Follow the red line', 'Clean cuts score more. Three perfect cuts give 5 extra points.'], ['rare', '4. Look for rare knives', '★ Shiny, ★★ Holo and ★★★ Legendary score more and stay sharp longer.']])],
-      yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay. Finer stones and tools bring better paid jobs.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['anvil', 'Forge and sell', 'After Genzo has taught you, you can forge knives at the fire in any workshop.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
+      yen: ['Money', () => cards([['stone', 'Sharpen for customers', 'At the bench in the workshop. Pick the right stone for full pay. Finer stones and tools bring better paid jobs.'], ['knives', 'Work a kitchen shift', 'Four orders. Better cuts mean better pay.'], ['anvil', 'Forge and sell', 'After Genzo has taught you, you can forge knives at the fire in any workshop.'], ['games', 'Win duels and challenges', 'Beat the rivals, or play minigames from the menu.'], ['fish', 'Fish, doors and old knives', 'The big cities have work outside the workshop too.'], ['quests', 'Finish quests', 'There are three new small ones every day.'], ['yen', 'Spend it in the shop', 'New knives, finer stones and bigger rolls to carry more.']])]
     };
     for (;;) {
-      const v = await panelChoice(`<h3>How to play</h3><div class="g-tabs four">${Object.entries(pages).map(([id, [l]]) => `<button type="button" data-v="${id}" aria-pressed="${id === tab}">${l}</button>`).join('')}</div>${pages[tab][1]()}`, 'Back');
+      const v = await panelChoice(`<h3>How to play</h3><div class="g-tabs five">${Object.entries(pages).map(([id, [l]]) => `<button type="button" data-v="${id}" aria-pressed="${id === tab}">${l}</button>`).join('')}</div>${pages[tab][1]()}`, 'Back');
       if (!v) return;
       tab = v;
     }
@@ -1821,9 +1826,10 @@
     const cam = (p, size, view) => Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, p + 8 - view / 2)));
     const goal = pointing && !el('g-choice').hidden ? VW * 0.8 : VH;      // the part that stays free when choices are open
     low += (goal - low) * (Math.abs(goal - low) < 1 || calm.matches ? 1 : 0.16);
-    const cx = cam(me.px, MW, VW), cy = map.room ? -(pointing ? Math.max(20, Math.round((low - MH) * 0.4)) : 20) : MH <= low ? cam(0, MH, low) : Math.round(Math.max(0, Math.min(MH - low, me.py + 8 - low / 2)));      // rooms sit high, clear of the text box
+    const cx = cam(me.px, MW, VW), cy = map.room ? -(wide ? Math.round((VH - MH) * 0.4) : pointing ? Math.max(20, Math.round((low - MH) * 0.4)) : 20) : MH <= low ? cam(0, MH, low) : Math.round(Math.max(0, Math.min(MH - low, me.py + 8 - low / 2)));      // rooms sit high, clear of the text box
     view.x = cx; view.y = cy;
-    ctx.drawImage(map.base[calm.matches ? 0 : Math.floor(now / 500) % 2], -cx, -cy);
+    const frame = calm.matches ? 0 : Math.floor(now / 500) % 2;
+    ctx.drawImage(map.room ? map.base[frame] : baseOf(map.town, frame), -cx, -cy);
     const spotAt = point?.lead ? tileAt(point.x, point.y) : route && !route.use && !map.doors[`${route.x},${route.y}`] ? [route.x, route.y] : null;
     if (spotAt) { const x = spotAt[0] * T - cx, y = spotAt[1] * T - cy; ctx.fillStyle = '#fbf9f4'; [[2, 2], [11, 2], [2, 13], [11, 13]].forEach(([a, b]) => ctx.fillRect(x + a, y + b, 3, 1)); [[2, 2], [13, 2], [2, 11], [13, 11]].forEach(([a, b]) => ctx.fillRect(x + a, y + b, 1, 3)); }
     map.finds.forEach(([x, y], i) => {
@@ -1832,13 +1838,16 @@
     // Everything that can overlap is drawn from the back to the front.
     const things = [];
     const shade = (x, y, w = 12) => { ctx.fillStyle = 'rgba(30,24,50,0.22)'; ctx.fillRect(x + 1, y, w - 2, 3); ctx.fillRect(x, y + 1, w, 1); };
-    if (!map.room) for (let y = 0; y < map.h; y++) {
-      if (y * T - cy < -16 || y * T - cy > VH + 8) continue;
-      for (let x = 0; x < map.w; x++) if (map.g[y][x] === 'T' && x * T - cx > -16 && x * T - cx < VW) things.push([y * T, () => A.tree(ctx, x, y, map.t)]);
-    }
-    map.people.forEach(p => things.push([p.at[1] * T, () => { shade(p.at[0] * T + 2, p.at[1] * T + 13); ctx.drawImage(A.person(p.look, p.dir && p.dir !== 'down' ? p.dir : glance(p, now), 0), p.at[0] * T, p.at[1] * T - 9); }]));
+    if (!map.room) P.draw(ctx, things, now, cx, cy, VW, VH);
+    map.people.forEach(p => {
+      if (p.animal) return;
+      const go = p.go || 0, [dx, dy] = go ? DIRS[p.dir] : [0, 0], x = Math.round(p.at[0] * T - dx * go), y = Math.round(p.at[1] * T - dy * go);
+      if (x - cx < -20 || x - cx > VW + 4 || y - cy < -20 || y - cy > VH + 20) return;
+      things.push([y, () => { shade(x + 2, y + 13); ctx.drawImage(A.person(p.look, go || (p.dir && p.dir !== 'down') ? p.dir : glance(p, now), go > 2 && go < 13 ? p.step : 0), x, y - 9); }]);
+    });
     extras(things, now);
     const signs = [];      // drawn last, so the night doesn't hide them
+    if (!map.room && !busy && G) signs.push([1e4, () => P.signs(ctx, now, cx / T, cy / T, (cx + VW) / T, (cy + VH) / T)]);
     if (!busy) map.people.forEach(p => { if (p.mark) signs.push([1e4, () => drawMark(p.at[0] * T, p.at[1] * T - 20 - (calm.matches ? 0 : Math.floor(now / 400) % 2), p.mark)]); });
     if (G) things.push([me.py + 0.5, () => {
       const step = me.moving > 2 && me.moving < 13 ? me.step : 0;
@@ -1867,7 +1876,7 @@
     if (!t) return;
     // The fishing boat in Sanjo, in the ice or free.
     if (map.id === 'sanjo') {
-      if (!map.water) { map.water = []; map.g.forEach((r, y) => [...r].forEach((c, x) => { if (c === '~') map.water.push([x, y]); })); }
+      if (!map.water) { const [a, b, w, h] = map.centre; map.water = []; map.g.forEach((r, y) => [...r].forEach((c, x) => { if (c === '~' && x >= a && x < a + w && y >= b && y < b + h) map.water.push([x, y]); })); }
       const [x, y] = map.water[Math.floor(map.water.length / 2)], free = t.sanjo === -1, bx = x * T - 14, by = y * T - 6 + (free && !calm.matches ? Math.round(Math.sin(now / 700)) : 0);
       things.push([y * T, () => { const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + a, by + b, w, h); };
         r(0, 6, 34, 3, '#f4ead4'); r(1, 9, 32, 4, '#9a4a34'); r(4, 13, 26, 3, '#7a3626'); r(9, 0, 12, 6, '#e8dcc0'); r(11, 2, 3, 3, '#4a7088'); r(16, 2, 3, 3, '#4a7088'); r(8, -1, 14, 2, '#b8443c'); r(26, -6, 1, 12, '#6a4630');
@@ -1895,7 +1904,8 @@
     const W = VW, H = Math.min(VH, map.h * T - cy), top = Math.max(0, -cy);
     ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
     // Sparkles on the water.
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.g[y][x] === '~' && !still) { const k = Math.sin(s * 1.6 + x * 2.3 + y * 4.1); if (k > 0.86) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x * T - cx + 4 + ((x * 5 + y * 3) % 8), y * T - cy + 6, 2, 1); } }
+    const X0 = Math.max(0, Math.floor(cx / T)), X1 = Math.min(map.w, Math.ceil((cx + VW) / T) + 1), Y0 = Math.max(0, Math.floor(cy / T)), Y1 = Math.min(map.h, Math.ceil((cy + VH) / T) + 1);
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if ((map.g[y][x] === '~' || map.g[y][x] === 'q') && !still) { const k = Math.sin(s * 1.6 + x * 2.3 + y * 4.1); if (k > 0.86) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x * T - cx + 4 + ((x * 5 + y * 3) % 8), y * T - cy + 6, 2, 1); } }
     // Smoke from the workshop chimney.
     const b = map.b.forge; if (b && !(map.town === 'echizen' && G && G.tale.t.echizen >= 0 && G.tale.t.echizen < 4)) for (let i = 0; i < 6; i++) { const k = still ? i / 6 : (s * 0.22 + i / 6) % 1, x = (b[0] + b[2]) * T - 12 - cx + Math.round(k * k * 16 + Math.sin(k * 7) * 2), y = b[1] * T - 8 - cy - Math.round(k * 34), r = 2 + Math.round(k * 5); ctx.fillStyle = `rgba(236,236,240,${0.5 * (1 - k)})`; ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2); }
     // Slow cloud shadows by day.
@@ -1904,8 +1914,10 @@
     if (dark > 0) {
       ctx.fillStyle = dark < 0.55 ? `rgba(200,90,60,${dark * 0.28})` : `rgba(26,30,86,${0.16 + (dark - 0.55) * 0.52})`; ctx.fillRect(0, top, W, H);
       ctx.globalCompositeOperation = 'lighter';
-      for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.g[y][x] === 'L') glow(x * T + 8 - cx, y * T + 6 - cy, 34, 0.42 * dark);
+      for (let y = Math.max(0, Y0 - 2); y < Math.min(map.h, Y1 + 2); y++) for (let x = Math.max(0, X0 - 2); x < Math.min(map.w, X1 + 2); x++) if (map.g[y][x] === 'L') glow(x * T + 8 - cx, y * T + 6 - cy, 34, 0.42 * dark);
       Object.entries(map.b).forEach(([kind, [bx, by, bw, door]]) => { for (let i = 0; i < bw; i++) if (i !== door && !(kind === 'station' && i === door - 1)) { ctx.fillStyle = `rgba(255,190,80,${0.5 * dark})`; ctx.fillRect((bx + i) * T + 5 - cx, by * T + 34 - cy, 7, 8); } glow((bx + bw / 2) * T - cx, by * T + 42 - cy, bw * 8, 0.16 * dark); });
+      P.lights(cx, cy, cx + VW, cy + VH).forEach(([x, y, r, col]) => glow(x - cx, y - cy, r + (still ? 0 : Math.sin(s * 5 + x) * 1.5), 0.4 * dark, col));
+      map.houses.forEach(({ i: n, box: [bx, by, bw, door, rows = 4] }) => { if (bx > X1 || bx + bw < X0 || by > Y1 || by + rows < Y0) return; for (let i = 0; i < bw; i++) if (i !== door && (n * 7 + i * 3) % 5 > 1) { ctx.fillStyle = `rgba(255,190,80,${0.5 * dark})`; ctx.fillRect((bx + i) * T + 5 - cx, by * T + (rows > 4 ? rows * T - 17 : 33) - cy, 6, 8); } glow((bx + bw / 2) * T - cx, (by + rows - 1) * T - cy, bw * 8, 0.1 * dark); });
       ctx.globalCompositeOperation = 'source-over';
     }
     // Petals, leaves, snow.
@@ -1959,20 +1971,27 @@
     music();
     const bar = (side, name, v) => `<div class="g-score ${side}">${escapeHtml(name)}<b>${v}</b><i><u style="width:${Math.min(100, v / scene.max * 100)}%"></u></i></div>`;
     if (scene?.kind === 'duel') { el('g-hud').innerHTML = bar('foe', scene.name, scene.foe) + bar('me', G.name, scene.me); return; }
-    el('g-hud').innerHTML = G && map ? `<span>${map.t.name}</span><span>${yen(G.yen)}</span>` : '';
+    el('g-hud').innerHTML = G && map ? `<span>${map.t.name}</span>${G.fed > 0 ? `<span class="g-fed" title="You ate well: the next ${G.fed} foods are easier">${icon('cafe')}${G.fed}</span>` : ''}<span>${yen(G.yen)}</span>` : '';
   }
 
+  /* ---------- Life in the big cities: game-places.js ---------- */
+  const P = GamePlaces({ get G() { return G; }, get map() { return map; }, D, A, me, el, say, ask, panelChoice, craft, strokes, cut, earn, yen, note, track, knifeImg, knifeName, nameTag, cards, icon, hud, pick, rand, calm, save, fill,
+    folkLook, personAt, townMap, base: id => baseOf(id), walkTo, favours, storyWaits, active, ready, verdict, checkGoals, today, lockedBy, bestStone, rankOf, ranked, capacity, openCodex, codexPage, modalClosed, face: setFace,
+    scene: s => { scene = s; }, dark: () => dark, level: town => LEVEL[town] || 1.1 });
+
   /* ---------- Loop, input and page events ---------- */
-  let looping = false;
+  let looping = false, miniAt = 0;
   function loop(now) {
     if (!looping) return;
     const dt = Math.min(50, now - lastTick); lastTick = now;
     if (G && map) {
       if (document.visibilityState === 'visible') G.played += dt / 1000;
       walk(dt);
+      if (!busy) P.step(dt);
       stepPassage(dt);
     }
     draw(now);
+    if (now - miniAt > 180) { miniAt = now; P.mini(el('g-mini').firstElementChild); }
     requestAnimationFrame(loop);
   }
 
@@ -2080,7 +2099,8 @@
 
   el('g-goal').addEventListener('click', openQuests);
   const mapBtn = el('g-mapbtn'); mapBtn.innerHTML = icon('map');
-  mapBtn.addEventListener('click', () => { if (!busy && G && !trans) script(townMapWindow); });
+  const showMap = () => { if (!busy && G && !trans) script(townMapWindow); };
+  mapBtn.addEventListener('click', showMap); el('g-mini').addEventListener('click', showMap);
   const tune = el('g-music'), showTune = () => tune.setAttribute('aria-pressed', String(GameMusic.on));
   /* Two sliders and a switch, in the small panel under the note and in the menu. */
   const soundBox = el('g-sound');
@@ -2129,19 +2149,22 @@
   cv.addEventListener('pointermove', e => {
     if (busy || !G || e.pointerType !== 'mouse') { cv.style.cursor = 'pointer'; return; }
     const [x, y] = tileUnder(e);
-    const use = personAt(x, y) || personAt(x, y + 1) || (at(x, y) === 'X' ? y < map.h && !map.room : 'gshqk~Oe'.includes(at(x, y)));
+    const use = personAt(x, y) || personAt(x, y + 1) || (at(x, y) === 'X' ? y < map.h && !map.room : 'gshqk~lNvjOe'.includes(at(x, y)) || P.sightAt(x, y) || P.markAt(x, y));
     cv.style.cursor = use ? 'pointer' : 'default';
   });
 
   /* On a touch screen the map itself is the control: a bigger picture, no wheel. */
   const touch = matchMedia('(pointer: coarse)');
   const wantsWheel = () => { try { return localStorage.getItem('kj-wheel') === 'on'; } catch (e) { return false; } };
+  let wide = false;
   function fitView() {
     pointing = touch.matches && !wantsWheel();
     el('game').classList.toggle('point', pointing);
     const w = cv.clientWidth, h = cv.clientHeight;
     let nw = SW, nh = SH;
     if (pointing && w && h) { nh = Math.min(288, Math.round(SW * h / w)); nw = Math.round(nh * w / h); if (nw < 176) { nw = 176; nh = Math.round(176 * h / w); } }
+    else if (!pointing && w > 560) { const k = map?.room ? 4 : 2; nw = Math.round(w / k); nh = Math.round(h / k); }      // a computer: more of the town, and rooms twice as big
+    wide = !pointing && w > 560;
     if (nw === VW && nh === VH) return;
     VW = cv.width = nw; VH = cv.height = nh; low = nh;
   }
@@ -2160,9 +2183,11 @@
       map = ok && G.room ? roomMap(G.town, G.room) : townMap(G.town);
       if (!ok || SOLID.has(at(G.x, G.y)) || personAt(G.x, G.y) || 'Oe'.includes(at(G.x, G.y))) atDoor(G.town, 'forge');
       else enter(G.town, G.room, G.x, G.y, G.dir);
+      // Never start in a place without a way out.
+      if (!map.room) { const [x, y] = Object.entries(map.doors).find(([, k]) => k === 'station')[0].split(',').map(Number); if (!findWay(x, y + 1)) atDoor(G.town, 'forge'); }
     } else {
       G = null; map = townMap('sakai');
-      Object.assign(me, { px: 9 * T, py: 7 * T });
+      Object.assign(me, { px: (D.cities.sakai.at[0] + 9) * T, py: (D.cities.sakai.at[1] + 7) * T });
       hud(); goal();
       if (looping) title0();
     }
@@ -2193,7 +2218,7 @@
     if (!map || (G && G !== state.game)) load(); else if (!G && !busy) title0();
     lastTick = performance.now();
     requestAnimationFrame(loop);
-    hint(); friendCall();
+    if (G && !G.flags.cities && !busy) script(P.news); else { hint(); friendCall(); }
     cv.focus({ preventScroll: true });
   }
   document.addEventListener('codex:view', onView);
@@ -2206,5 +2231,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && looping && G && unsaved) save(); }, true);      // before app.js sends it
   setInterval(() => { if (looping && G && unsaved && !busy) save(); }, 15000);
 
-  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, craftTest: (k, o) => new Promise(r => script(async () => r(await craft(k, o.label || 'Test', { ...o, img: o.art ? await A.bigKnife(o.art) : null })))), forge, routine, rankOf, stoneWindow, sharpenJob, sharpenOwn, townMapWindow, journal, menu, view: () => view, playGame, challenges, foes };
+  window.KnifeJourney = { get state() { return { G, map, me, busy, scene }; }, townMap, roomMap, enter, blocked, track, ready, offered, active, luck, gain, script, findOfDay, repair, places: P, cut, craftTest: (k, o) => new Promise(r => script(async () => r(await craft(k, o.label || 'Test', { ...o, img: o.art ? await A.bigKnife(o.art) : null })))), forge, routine, rankOf, stoneWindow, sharpenJob, sharpenOwn, townMapWindow, journal, menu, view: () => view, playGame, challenges, foes };
 })();

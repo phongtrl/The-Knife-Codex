@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "5.1",
+      "date": "2027-01-02",
+      "title": "A real hand and real paper",
+      "changes": [
+        "The hand that sharpens is drawn again from scratch, with proper fingers, nails and knuckles, in your chef's skin colour",
+        "The knife now goes into the paper roll and out on the other side, and follows your hand",
+        "The cut piece slides, tips over, falls and lands with real weight. A dull knife gets stuck and knocks the roll over",
+        "Slices in Paper Rolls fall and stay on the table too"
+      ]
+    },
+    {
       "version": "5.0",
       "date": "2027-01-02",
       "title": "Sharpening, the NAIFU way",

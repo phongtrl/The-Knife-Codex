@@ -55,14 +55,48 @@
     if (k > 0.02) { const a0 = 1.9, steps = Math.ceil(44 * k); if (glow) { c.shadowColor = '#ffe9a0'; c.shadowBlur = 14; } c.strokeStyle = glow ? '#fff0b8' : '#f6efe2'; for (let i = 0; i < steps; i++) { const a = a0 + i / 44 * 5.9; c.lineWidth = r * (0.34 - 0.2 * i / 44) * (0.93 + 0.07 * Math.sin(i * 2.3)); c.beginPath(); c.arc(x, y, r, a, a + 0.15); c.stroke(); } }
     c.restore();
   }
-  /* Three fingers on the blade, seen from above. Drawn in the knife's own space. */
-  function fingers(c, x, y, skin, press) {
-    const dark = shade(skin, 0.72), mid = shade(skin, 0.9), lite = shade(skin, 1.08);
-    c.save(); c.translate(x, y); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 9; c.shadowOffsetY = 5;
-    c.fillStyle = mid; c.beginPath(); c.moveTo(-36, -66); c.bezierCurveTo(-48, -110, -42, -150, -32, -200); c.lineTo(-38, -900); c.lineTo(56, -900); c.lineTo(50, -200); c.bezierCurveTo(50, -150, 46, -110, 36, -66); c.closePath(); c.fill();
-    c.shadowColor = 'transparent'; c.fillStyle = '#25324a'; c.beginPath(); c.moveTo(-43, -232); c.quadraticCurveTo(8, -218, 60, -232); c.lineTo(72, -900); c.lineTo(-54, -900); c.fill(); c.fillStyle = '#34456280'; c.fillRect(-43, -246, 103, 5); c.shadowColor = 'rgba(0,0,0,0.35)';
-    for (const [dx, dy] of [[-23, 5], [23, 3], [0, -3]]) { c.fillStyle = skin; round(c, dx - 11.5, -88 + dy, 23, 88, 11.5); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = dark; c.globalAlpha = 0.4; c.lineWidth = 1.5; c.stroke(); c.beginPath(); c.moveTo(dx - 7, -47 + dy); c.quadraticCurveTo(dx, -44 + dy, dx + 7, -47 + dy); c.stroke(); c.globalAlpha = 1; c.fillStyle = press > 0.55 ? '#fff6ee' : lite; round(c, dx - 7, -17 + dy, 14, 14, 6); c.fill(); }
+  /* A left hand seen from above: fingertips on the blade, wrist and sleeve behind.
+     Painted once for each skin colour. The middle fingertip is at (0, 0). */
+  const hands = new Map(), HX = 110, HY = 640;
+  function handArt(skin, white, point = false) {
+    const key = skin + white + point; if (hands.has(key)) return hands.get(key);
+    const cv = document.createElement('canvas'); cv.width = 440; cv.height = 1340; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(HX, HY); c.lineCap = c.lineJoin = 'round';
+    const line = shade(skin, 0.42), dark = shade(skin, 0.76), lite = shade(skin, 1.1);
+    // A finger as a chain of circles from knuckle to tip: [x, y, radius].
+    const limb = (p, grow, col) => { c.fillStyle = col; for (let i = 0; i <= 60; i++) { const t = i / 60, k = t * (p.length - 1), a = Math.min(p.length - 2, Math.floor(k)), f = k - a, e = f * f * (3 - 2 * f); c.beginPath(); c.arc(mix(p[a][0], p[a + 1][0], f), mix(p[a][1], p[a + 1][1], f), mix(p[a][2], p[a + 1][2], e) + grow, 0, 7); c.fill(); } };
+    const finger = (p, nail) => {
+      limb(p, 1.7, line); limb(p, 0, dark); limb(p.map(([x, y, q]) => [x - 1.6, y - 0.6, q - 1.7]), 0, skin); c.globalAlpha = 0.5; limb(p.map(([x, y, q]) => [x - q * 0.34, y, q * 0.3]), 0, lite); c.globalAlpha = 1;
+      // The two joints.
+      c.strokeStyle = dark; c.lineWidth = 1.3; for (const k of [0.36, 0.7]) { const n = k * (p.length - 1), a = Math.floor(n), f = n - a, x = mix(p[a][0], p[a + 1][0], f), y = mix(p[a][1], p[a + 1][1], f), q = mix(p[a][2], p[a + 1][2], f); for (const d of k < 0.5 ? [-2.6, 0.4, 3.2] : [-1.4, 1.4]) { c.beginPath(); c.moveTo(x - q * 0.52, y + d); c.quadraticCurveTo(x, y + d - 2, x + q * 0.52, y + d); c.stroke(); } }
+      if (nail) { const [x, y, q] = p[p.length - 1], w = q * 1.24, h = q * 1.5, Y = y - q * 0.72; c.fillStyle = white ? '#fff3ec' : mixHex(skin, '#ffd9cf', 0.62); c.strokeStyle = shade(skin, 0.66); c.lineWidth = 1; c.beginPath(); c.moveTo(x - w / 2, Y + h * 0.1); c.quadraticCurveTo(x, Y - h * 0.16, x + w / 2, Y + h * 0.1); c.lineTo(x + w * 0.46, Y + h * 0.78); c.quadraticCurveTo(x, Y + h * 1.14, x - w * 0.46, Y + h * 0.78); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - w * 0.22, Y + h * 0.24); c.lineTo(x - w * 0.2, Y + h * 0.62); c.stroke(); }
+    };
+    // Forearm, then thumb, then fingers, then the back of the hand over their roots.
+    const arm = new Path2D('M-25,-176 C-29,-215 -35,-260 -37,-330 L39,-330 C37,-260 33,-215 29,-176 Z'); c.fillStyle = skin; c.strokeStyle = line; c.lineWidth = 3.4; c.stroke(arm); c.fill(arm);
+    finger([[-20, -150, 15], [-43, -116, 11.5], [-55, -84, 9.2], [-57, -62, 7.4]], false);
+    if (point) {      // only the first finger out, the others curled in
+      finger([[39, -94, 9.8], [43, -78, 9.4], [42, -66, 8.6]], false); finger([[21, -98, 11.4], [24, -76, 11], [24, -60, 10]], false); finger([[-2, -102, 12], [0, -76, 11.6], [1, -57, 10.6]], false); finger([[-24, -98, 11.6], [-27, -62, 10], [-26, -26, 9], [-24, 2, 7.8]], true);
+    } else {
+      finger([[39, -92, 9.6], [45, -62, 8.2], [46, -36, 7.2], [44, -18, 6.4]], true);
+      finger([[-24, -98, 11.4], [-28, -62, 9.8], [-27, -28, 8.8], [-23, 1, 7.6]], true);
+      finger([[21, -98, 11.2], [25, -60, 9.6], [25, -26, 8.6], [22, 1, 7.4]], true);
+      finger([[-2, -102, 11.8], [-1, -62, 10], [0, -26, 9], [0, -3, 7.8]], true);
+    }
+    const back = new Path2D('M-36,-96 C-38,-112 -36,-134 -32,-150 C-29,-162 -26,-170 -25,-180 L29,-180 C33,-162 46,-132 49,-92 C47,-84 36,-82 33,-88 C30,-84 14,-82 10,-90 C6,-86 -10,-86 -14,-91 C-18,-86 -32,-86 -36,-96 Z');
+    c.fillStyle = skin; c.fill(back); c.save(); c.clip(back);
+    let g = c.createLinearGradient(-38, 0, 50, 0); g.addColorStop(0, 'rgba(255,255,255,0.14)'); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,20,10,0.24)'); c.fillStyle = g; c.fillRect(-60, -190, 130, 120); c.restore(); c.save(); c.clip(arm); const ag = c.createLinearGradient(-34, 0, 38, 0); ag.addColorStop(0, 'rgba(255,255,255,0.14)'); ag.addColorStop(0.45, 'rgba(0,0,0,0)'); ag.addColorStop(1, 'rgba(60,20,10,0.24)'); c.fillStyle = ag; c.fillRect(-60, -340, 130, 160); c.restore(); c.save(); c.clip(back);
+    // Tendons and knuckles.
+    c.strokeStyle = dark; c.globalAlpha = 0.26; c.lineWidth = 2.4; for (const [a, b] of [[-24, -8], [-2, 0], [21, 8], [39, 14]]) { c.beginPath(); c.moveTo(a, -116); c.quadraticCurveTo((a + b) / 2 + 1, -136, b, -166); c.stroke(); }
+    for (const [x, y, q] of [[-24, -99, 10], [-2, -103, 11], [21, -99, 10], [39, -94, 8]]) { c.save(); c.translate(x, y); c.scale(1, 0.8); let k = c.createRadialGradient(0, 4, 1, 0, 4, q * 1.15); k.addColorStop(0, shadeA(skin, 0.72, 0.42)); k.addColorStop(1, shadeA(skin, 0.72, 0)); c.fillStyle = k; c.fillRect(-20, -20, 40, 40); k = c.createRadialGradient(-1, -3, 0.5, -1, -3, q * 0.8); k.addColorStop(0, shadeA(skin, 1.16, 0.85)); k.addColorStop(1, shadeA(skin, 1.16, 0)); c.fillStyle = k; c.fillRect(-20, -20, 40, 40); c.restore(); }
     c.restore();
+    c.strokeStyle = line; c.lineWidth = 1.8; c.beginPath(); c.moveTo(49, -92); c.bezierCurveTo(46, -132, 33, -162, 29, -180); c.moveTo(-36, -128); c.bezierCurveTo(-34, -146, -27, -164, -25, -180); c.stroke();
+    // Rolled-up sleeve.
+    g = c.createLinearGradient(-50, 0, 52, 0); g.addColorStop(0, '#3d5070'); g.addColorStop(0.5, '#2c3b56'); g.addColorStop(1, '#1b2639'); const sleeve = new Path2D('M-44,-250 C-20,-240 22,-240 46,-250 L60,-640 L-58,-640 Z'), cuff = new Path2D('M-47,-246 C-20,-234 24,-234 49,-246 L51,-274 C22,-262 -20,-262 -48,-274 Z'); c.strokeStyle = '#111927'; c.lineWidth = 3; c.stroke(sleeve); c.fillStyle = g; c.fill(sleeve); c.stroke(cuff); c.fillStyle = '#4a6088'; c.fill(cuff);
+    hands.set(key, cv); return cv;
+  }
+  const shadeA = (hex, k, a) => shade(hex, k).replace('rgb(', 'rgba(').replace(')', `,${a})`);
+  const mixHex = (a, b, k) => `rgb(${[1, 3, 5].map(i => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k))).join(',')})`;
+  function fingers(c, x, y, skin, press, lean) {
+    c.save(); c.translate(x, y); c.rotate(lean); c.scale(0.96, 0.96 - press * 0.02); c.shadowColor = 'rgba(0,0,0,0.42)'; c.shadowBlur = 10; c.shadowOffsetX = 4; c.shadowOffsetY = 8 - press * 4; c.drawImage(handArt(skin, press > 0.5), -HX, -HY, 220, 670); c.restore();
   }
   const shade = (hex, k) => `rgb(${[1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).join(',')})`;
 
@@ -91,7 +125,7 @@
     const pickCell = x => { const b = box(); let best = 0, d = 1e9; for (let i = 0; i <= N - 1; i += 0.5) { const e = Math.abs(offset(i)[0] - (x - b.x)); if (e < d) { d = e; best = i; } } return best; };
     const settle = (x, y) => { const b = box(); u = pickCell(x); aim = clamp(y, b.y + 6, b.y + b.sh - 6) - offset(u)[1]; };
 
-    const go = p => { phase = p; if (p !== 'feel') st.words = []; shownAt = st.t; holding = false; press = 0; sweep = null; };
+    const go = p => { phase = p; st.words = []; shownAt = st.t; holding = false; press = 0; sweep = null; };
     const splash = (x, y, n = 7) => { const b = box(), X = (x - b.x) / b.sw * 200 + 100, Y = (y - b.y) / b.sh * 430; wc.fillStyle = 'rgba(8,26,24,0.2)'; for (let i = 0; i < n; i++) { const a = Math.random() * 7, r = Math.random() * 70; wc.beginPath(); wc.arc(X + Math.cos(a) * r, Y + Math.sin(a) * r, 16 + Math.random() * 34, 0, 7); wc.fill(); } wetness += n / 70; st.juice(x, y, '#cfeaf2', 6); onSound?.('water'); if (wetness >= 1 && phase === 'wet') { wc.fillStyle = 'rgba(8,26,24,0.22)'; wc.fillRect(0, 0, 200, 430); go('burr'); } };
     /* The dark film that steel leaves behind on the stone. */
     const mark = (i0, i1, a) => { const b = box(); sc.strokeStyle = leather ? 'rgba(30,24,20,0.12)' : 'rgba(18,20,22,0.13)'; for (let i = i0; i <= i1; i++) { if (i < 0 || i > N - 1) continue; const [x, y] = at(i), X = (x - b.x) / b.sw * 200 + 100, Y = (y - b.y) / b.sh * 430; if (X < 0 || X > 200) continue; sc.lineWidth = 3 + Math.random() * 4; sc.globalAlpha = a; sc.beginPath(); sc.moveTo(X, Y); sc.lineTo(X + (Math.random() - 0.5) * 3, Y - way * (10 + Math.random() * 12)); sc.stroke(); } sc.globalAlpha = 1; };
@@ -137,30 +171,25 @@
     const close = () => { if (phase !== 'card' || st.t - shownAt < 0.5) return; phase = 'over'; finish(st, done, card.q, 60); };
 
     /* The final test: a paper roll that stands on its own. */
-    const makeRoll = () => ({ cut: null, t: 0, from: null, knife: null });
-    const slash = (a, b) => {
-      if (roll.cut) return; const q = total(), w = Math.min(st.w * 0.17, 76), x0 = st.w / 2 - w / 2, X = [a, b].sort((p, r) => p[0] - r[0]), k = (X[1][1] - X[0][1]) / Math.max(20, X[1][0] - X[0][0]), y = X[0][1] + k * (x0 + w / 2 - X[0][0]), top = st.h * 0.16, low = st.h * 0.7;
-      roll.cut = { y: clamp(y, top + 50, low - 46), k: clamp(k, -0.7, 0.7), d: Math.sign(b[0] - a[0]) || 1, q }; roll.t = st.t;
-      const ok = q >= 0.62; onSound?.(ok ? 'paper' : 'tear'); st.juice(st.w / 2, roll.cut.y, '#ffffff', ok ? 10 : 26); buzz(ok ? 15 : 40, calm); st.say(q >= 0.9 ? 'Like butter!' : ok ? 'Clean through!' : 'It tears', st.w / 2, st.h * 0.92, q >= 0.9 ? '#ffe05a' : ok ? '#ffffff' : '#ffd0c0', 28);
-      setTimeout(() => { if (st.live && phase === 'test') end(); }, 1500);
-    };
+    const makeRoll = () => cutter(st, img, E, { top: () => st.h * 0.19, low: () => st.h * 0.7, w: () => Math.min(st.w * 0.17, 76), ground: () => st.h * 0.9, sharp: total(), onSound, done: () => { if (phase === 'test') end(); },
+      say: q => { buzz(q >= 0.62 ? 15 : 40, calm); st.say(q >= 0.9 ? 'Like butter!' : q >= 0.62 ? 'Clean through!' : 'It got stuck', st.w / 2, 112, q >= 0.9 ? '#ffe05a' : q >= 0.62 ? '#ffffff' : '#ffd0c0', 28); } });
 
     st.onDown = p => {
       if (phase === 'wet') { splash(...p, 16); return; }
       if (phase === 'feel') { flip(); return; }
       if (phase === 'card') { close(); return; }
-      if (phase === 'test') { roll.from = p; return; }
+      if (phase === 'test') { roll.down(p); return; }
       down = true; moved = 0; way = 0; strokeLen = strokeGood = strokeT = 0;
       if (phase === 'burr') settle(...p);
       if (phase === 'count' && !flick) { holding = true; press = 0; const b = box(); u = N / 2; aim = clamp(p[1], b.y + b.sh * 0.35, b.y + b.sh * 0.8) - offset(u)[1]; }
     };
     st.onMove = (a, b) => {
       if (phase === 'wet') { if (Math.random() < 0.35) splash(...b, 5); return; }
-      if (phase === 'test') { roll.knife = b; if (roll.from && !roll.cut) roll.flip = roll.from[0] > st.w / 2; if (roll.from && Math.abs(b[0] - st.w / 2) < st.w * 0.5 && (roll.from[0] - st.w / 2) * (b[0] - st.w / 2) < 0 && Math.abs(b[0] - roll.from[0]) > 70) slash(roll.from, b); return; }
+      if (phase === 'test') { roll.move(a, b); return; }
       if (phase === 'burr' && down) { const y0 = aim; settle(...b); moved += Math.abs(b[1] - a[1]); grind(clamp(b[1], box().y, box().y + box().sh) - clamp(a[1], box().y, box().y + box().sh)); if (y0 === null) ky = aim; }
       if (phase === 'count' && holding) { moved += b[1] - a[1]; const lead = sets[set][2]; if ((lead ? moved : -moved) > 16) fire(); else if (Math.abs(moved) > 46) { moved = 0; st.say(lead ? 'Pull towards you' : 'Push away from you', box().x, box().y + 46, '#fff', 20); } }
     };
-    st.onUp = () => { down = false; if (phase === 'count' && holding) { holding = false; press = 0; } if (phase === 'test' && roll && !roll.cut) roll.from = null; };
+    st.onUp = () => { down = false; if (phase === 'count' && holding) { holding = false; press = 0; } };
 
     const TITLE = { wet: 'Wet the stone', burr: 'Raise a burr', feel: 'Feel the burr', count: 'Count down', swap: 'Wipe, then strop', test: 'The final test', card: '' };
     const how = () => {
@@ -174,7 +203,7 @@
 
     st.onFrame = dt => {
       const c = st.c, b = box(); turn = Math.max(0, turn - dt * 3.4);
-      if (phase === 'test') { drawTest(c); hud(c); return; }
+      if (phase === 'test') { roll.step(dt); drawTest(c); hud(c); return; }
       if (phase === 'swap' && st.t - shownAt > 0.9) { side = 0; go('count'); }
       // How fast the hand moves, in stone lengths a second.
       if (aim !== null && ky === null) ky = aim;
@@ -209,7 +238,7 @@
       c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 10 + lift * 12; c.shadowOffsetY = 6 + lift * 12; c.drawImage(img, -m * W, -H / 2 - lift * 6, W, H); c.shadowColor = 'transparent';
       // The bright line of the burr, and the chips that are left.
       if (phase === 'burr' || phase === 'feel') for (let i = 0; i < N; i++) { const [x, y] = local(i), g = got(side, i); c.fillStyle = g >= 1 ? '#fff2b0' : `rgba(255,255,255,${0.15 + g * 0.5})`; c.fillRect(x - W * 0.0165, y - 1.5, W * 0.033, 2 + g * 2.5); if (nicks.includes(i) && known.includes(i) && g < 1) { const r = 7 * (1 - g * 0.8); c.fillStyle = '#2a1c15'; c.beginPath(); c.moveTo(x - r, y + 3); c.lineTo(x, y - r * 1.2); c.lineTo(x + r, y + 3); c.fill(); c.strokeStyle = '#ff8a6a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 1, 13 + Math.sin(st.t * 5) * 1.5, 0, 7); c.stroke(); } }
-      if (!turn && (phase === 'burr' || phase === 'count')) { const [x, y] = local(u); fingers(c, x, y - 9, skin, phase === 'count' ? press : down || sweep ? 0.7 : 0.2); }
+      if (!turn && (phase === 'burr' || phase === 'count')) { const [x, y] = local(u); fingers(c, x, y - 9, skin, phase === 'count' ? press : down || sweep ? 0.7 : 0.2, 0.1); }
       c.restore();
     }
     /* The edge laid out flat: where the burr is, and where it is not yet. */
@@ -253,15 +282,15 @@
       rows.forEach(([id, name], i) => { const Y = y + 66 + i * 42; put(name, x + 18, Y, 16, '#54463e'); put(`${Math.round(card[id] * 100)}%`, x + w - 18, Y, 16, '#54463e', 'right'); c.fillStyle = '#e4d8c4'; round(c, x + 18, Y + 8, w - 36, 8, 4); c.fill(); c.fillStyle = card[id] >= 0.9 ? '#d8a020' : card[id] >= 0.65 ? '#5a9a5a' : '#c8684a'; round(c, x + 18, Y + 8, Math.max(8, (w - 36) * card[id] * clamp((st.t - shownAt) * 1.6 - 0.2)), 8, 4); c.fill(); });
       const bad = rows.slice().sort((a, b) => card[a[0]] - card[b[0]])[0]; put(card[bad[0]] >= 0.9 ? 'Every part of it was right.' : bad[2], x + 18, y + h - 42, 14, '#6a5c58'); put(keys() ? 'Press Space to go on' : 'Tap to go on', st.w / 2, y + h - 16, 15, '#a84a30', 'center'); c.restore();
     }
-    function drawTest(c) { paperRoll(c, st, roll, st.h * 0.16, st.h * 0.7, grit); if (img) cutKnife(c, st, img, E, roll); probe(box()); }
-    const probe = b => { Craft.probe = { phase, side, b, u, need: Array.from({ length: N }, (_, i) => 1 - got(side, i)), x: i => b.x + offset(i)[0], press, goal: sets[Math.min(set, sets.length - 1)][1], lead: !!sets[Math.min(set, sets.length - 1)][2], flick: !!flick, vmax, flow, angle, card, raw, turn, strokes, cut: !!roll?.cut }; };
+    function drawTest(c) { slab(c, st.w / 2, st.h * 0.7 + 4, Math.min(st.w * 0.72, 330), grit); roll.draw(c); probe(box()); }
+    const probe = b => { Craft.probe = { phase, side, b, u, need: Array.from({ length: N }, (_, i) => 1 - got(side, i)), x: i => b.x + offset(i)[0], press, goal: sets[Math.min(set, sets.length - 1)][1], lead: !!sets[Math.min(set, sets.length - 1)][2], flick: !!flick, vmax, flow, angle, card, raw, turn, strokes, cut: !!roll && roll.state !== 'ready', body: roll?.body }; };
 
     return {
       result: new Promise(d => { done = r => { onScrape?.(0); d(r); }; }),
       press() {
         const b = box();
         if (phase === 'wet') { splash(b.x + (Math.random() - 0.5) * b.sw * 0.6, b.y + Math.random() * b.sh, 24); return; }
-        if (phase === 'feel') return flip(); if (phase === 'card') return close(); if (phase === 'test') { if (!roll.cut) { roll.knife = [st.w * 0.8, st.h * 0.4]; slash([st.w * 0.2, st.h * 0.44], [st.w * 0.8, st.h * 0.38]); } return; }
+        if (phase === 'feel') return flip(); if (phase === 'card') return close(); if (phase === 'test') { roll.auto(); return; }
         if (phase === 'count') { if (flick) return; if (!holding) { holding = true; press = 0; u = N / 2; aim = b.y + b.sh * 0.55 - offset(u)[1]; } else fire(); return; }
         if (phase === 'burr' && !sweep) { const y = aim + offset(u)[1]; sweep = { to: y > b.y + b.sh / 2 ? b.y + 8 : b.y + b.sh - 8 }; }
       },
@@ -276,23 +305,107 @@
     c.fillStyle = '#2b2b2e'; c.fillRect(0, h * 0.8, w, h * 0.2); c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(0, h * 0.8, w, 3);
   }
   function slab(c, x, y, w, grit) { const [top, low] = STONE[grit] || STONE[1000]; c.fillStyle = '#101112'; round(c, x - w * 0.56, y + 12, w * 1.12, 34, 6); c.fill(); c.fillStyle = low; c.fillRect(x - w / 2, y + 2, w, 22); c.fillStyle = top; c.beginPath(); c.moveTo(x - w / 2, y + 4); c.lineTo(x - w * 0.43, y - 12); c.lineTo(x + w * 0.43, y - 12); c.lineTo(x + w / 2, y + 4); c.fill(); }
-  /* A piece of the roll between two lines: [height, slope] at the top and at the bottom. */
-  function tube(c, x, w, t, b, seams = true) {
-    const y = (l, e) => l[0] + l[1] * e * w / 2, g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, '#cbbba4'); g.addColorStop(0.3, '#fffdf6'); g.addColorStop(0.65, '#f2e8d8'); g.addColorStop(1, '#b8a48c');
-    c.fillStyle = g; c.beginPath(); c.moveTo(x - w / 2, y(t, -1)); c.lineTo(x + w / 2, y(t, 1)); c.lineTo(x + w / 2, y(b, 1)); c.quadraticCurveTo(x, b[0] + w * 0.16, x - w / 2, y(b, -1)); c.fill();
-    if (seams) { c.strokeStyle = 'rgba(150,126,100,0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + w * 0.2, y(t, 0.4) + 3); c.lineTo(x + w * 0.2, y(b, 0.4) + 3); c.stroke(); }
-    c.save(); c.translate(x, t[0]); c.rotate(Math.atan(t[1])); c.scale(1, 0.24); for (let i = 0; i < 4; i++) { c.fillStyle = i === 3 ? '#8a7660' : i % 2 ? '#e0d2bc' : '#fffaf0'; c.beginPath(); c.arc(0, 0, w / 2 * (1 - i * 0.22) / Math.cos(Math.atan(t[1])), 0, 7); c.fill(); } c.restore();
+  /* The end of a roll: paper wound round and round, with a hollow middle. */
+  function rollEnd(c, x, y, w, flat, tilt) {
+    const R = w / 2; c.save(); c.translate(x, y); c.rotate(Math.atan(tilt)); c.scale(1 / Math.cos(Math.atan(tilt)), flat);
+    let g = c.createLinearGradient(-R, 0, R, 0); g.addColorStop(0, '#e9ddca'); g.addColorStop(0.4, '#fffdf7'); g.addColorStop(1, '#d6c7b0'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(132,108,82,0.55)'; c.lineWidth = Math.max(0.8, R * 0.03); c.beginPath(); for (let a = 0; a < 6.283 * 6; a += 0.16) { const q = R * (0.97 - a / 37.7 * 0.7); c[a ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } c.stroke();
+    g = c.createRadialGradient(0, -R * 0.06, 1, 0, 0, R * 0.28); g.addColorStop(0, '#3a2a1e'); g.addColorStop(1, '#7a6450'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 0.25, 0, 7); c.fill(); c.restore();
   }
-  function paperRoll(c, st, r, top, low, grit) {
-    const w = Math.min(st.w * 0.17, 76), x = st.w / 2; slab(c, x, low + 4, Math.min(st.w * 0.72, 330), grit);
-    if (!r.cut) { tube(c, x, w, [top, 0], [low, 0]); return; }
-    const k = r.cut, a = st.t - r.t, ok = k.q >= 0.62; tube(c, x, w, [k.y, k.k], [low, 0]);
-    if (!ok) { c.strokeStyle = '#cbbba4'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 8; i++) c[i ? 'lineTo' : 'moveTo'](x - w / 2 + w * i / 8, k.y + k.k * (i / 4 - 1) * w / 2 + (i % 2 ? -9 : 4)); c.stroke(); }
-    const t = Math.max(0, a - 0.14), slide = Math.min(1, t * 2.2), fall = Math.max(0, t - 0.3); c.save(); c.translate(x + k.d * (slide * w * (ok ? 0.5 : 0.24) + fall * 150), k.y + slide * 10 + fall * fall * 900); c.rotate(k.d * (slide * 0.16 + fall * 2.6)); c.translate(-x, -k.y); tube(c, x, w, [top, 0], [k.y - (ok ? 1 : 3), k.k]); c.restore();
+  /* A piece of the roll between two lines: [height, slope] at the top and at the
+     bottom. end: which end you can see (1 top, -1 bottom), and how much of it. */
+  function tube(c, x, w, t, b, end = 1, flat = 0.24) {
+    const y = (l, e) => l[0] + l[1] * e * w / 2, bow = w * 0.13 * (end > 0 ? 1 : -1), g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    [[0, '#a8957c'], [0.08, '#cdbda5'], [0.3, '#fffdf7'], [0.46, '#fbf5ea'], [0.74, '#dccdb7'], [0.93, '#a8937a'], [1, '#bba78e']].forEach(q => g.addColorStop(...q));
+    c.fillStyle = g; c.beginPath(); c.moveTo(x - w / 2, y(t, -1)); if (end > 0) c.lineTo(x + w / 2, y(t, 1)); else c.quadraticCurveTo(x, t[0] + bow * 2, x + w / 2, y(t, 1)); c.lineTo(x + w / 2, y(b, 1)); if (end > 0) c.quadraticCurveTo(x, b[0] + bow * 2, x - w / 2, y(b, -1)); else c.lineTo(x - w / 2, y(b, -1)); c.closePath(); c.fill();
+    c.save(); c.clip(); c.strokeStyle = 'rgba(120,96,70,0.10)'; c.lineWidth = 1; for (let q = Math.ceil((t[0] - 40) / 7) * 7; q < b[0] + 40; q += 7) { c.beginPath(); c.moveTo(x - w / 2, q); c.quadraticCurveTo(x, q + bow * 2, x + w / 2, q); c.stroke(); }
+    // The loose edge of the outer sheet.
+    c.fillStyle = 'rgba(96,74,52,0.28)'; c.fillRect(x + w * 0.17, t[0] - 60, w * 0.05, b[0] - t[0] + 120); c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(x + w * 0.155, t[0] - 60, 1.6, b[0] - t[0] + 120); c.restore();
+    const e = end > 0 ? t : b; rollEnd(c, x, e[0], w, flat, e[1]);
   }
-  function cutKnife(c, st, img, E, r) {
-    const W = Math.min(st.w * 0.72, 380), H = W * img.height / img.width, p = r.knife || [st.w * 0.16, st.h * 0.4]; if (r.cut && st.t - r.t > 0.7) return;
-    const w = Math.min(st.w * 0.17, 76), m = r.flip ? -1 : 1, far = W * 0.24 - w / 2; c.save(); c.translate(st.w / 2 + m * Math.min(far, m * (p[0] - st.w / 2)), p[1]); c.scale(m, 1); c.rotate(-0.1); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12; c.shadowOffsetY = 8; c.drawImage(img, -W * 0.62, -H * 0.8, W, H); c.restore();
+
+  /* ---------- A piece of paper roll with weight ----------
+     It stands, slides down the cut, tips over the edge, falls, and lands. */
+  function piece(x, w, t, b, g) { const h = b[0] - t[0]; return { x, y: (t[0] + b[0]) / 2, a: 0, vx: 0, vy: 0, va: 0, w, h, tk: t[1], bk: b[1], g, way: 'stay', mid: x, room: Math.max(40, x - h * 0.5 - 6), wait: 0.16, v: 0, off: 0, hits: 0, still: 0 }; }
+  function tipOver(p, px, py, va) { p.way = 'tip'; p.px = px; p.py = py; p.va = va; }
+  function fly(p) { const rx = p.x - p.px, ry = p.y - p.py; p.vx = -p.va * ry; p.vy = p.va * rx; p.way = 'free'; }
+  function movePiece(p, dt, ground, onHit) {
+    for (let n = 0; n < 5; n++) {
+      const d = dt / 5, I = (p.w ** 2 + p.h ** 2) / 12;
+      if (p.way === 'stay') { if ((p.wait -= d) <= 0) p.way = p.dir ? 'slide' : 'rest'; }
+      else if (p.way === 'slide') {
+        const slope = Math.max(0.1, p.bk * p.dir); p.v += p.g * slope / Math.hypot(1, slope) * 0.75 * d; const q = (p.v + 18) * d; p.off += q; p.x += q * p.dir; p.y += q * p.bk * p.dir; p.a += p.dir * 0.05 * d;
+        if (p.off > p.w * 0.52) { const ex = p.x0 + p.dir * p.w / 2; tipOver(p, ex, p.y0 + p.bk * p.dir * p.w / 2, p.dir * 0.5); p.slip = p.v; }
+      } else if (p.way === 'tip') {
+        const rx = p.x - p.px, ry = p.y - p.py; p.va += p.g * rx / (I + rx * rx + ry * ry) * d; const c = Math.cos(p.va * d), s = Math.sin(p.va * d), k = (p.slip || 0) * d * 0.5;
+        p.x = p.px + rx * c - ry * s + p.dir * k; p.y = p.py + rx * s + ry * c; p.a += p.va * d; if (Math.abs(p.a) > (p.whole ? 1.1 : 0.72)) fly(p);
+      } else if (p.way === 'free') {
+        p.vy += p.g * d; p.va *= 1 - 0.25 * d; p.vx *= 1 - (Math.abs(p.x - p.mid) > p.room && p.vx * (p.x - p.mid) > 0 ? 14 : 0.3) * d; p.x += p.vx * d; p.y += p.vy * d; p.a += p.va * d;
+        // Corners against the table.
+        const c = Math.cos(p.a), s = Math.sin(p.a); let deep = 0, touch = 0;
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const rx = u * p.w / 2 * c - v * p.h / 2 * s, ry = u * p.w / 2 * s + v * p.h / 2 * c, over = p.y + ry - ground; if (over <= 0) continue; deep = Math.max(deep, over); touch++;
+          const vy = p.vy + p.va * rx, vx = p.vx - p.va * ry; if (vy <= 0) continue;
+          const j = vy * (vy > 90 ? 1.24 : 1) / (1 + rx * rx / I); p.vy -= j; p.va -= j * rx / I; if (vy > 120 && st0(p)) onHit?.(Math.min(1, vy / 900));
+          const f = Math.max(-0.45 * j, Math.min(0.45 * j, vx / (1 + ry * ry / I))); p.vx -= f; p.va += f * ry / I;
+        }
+        p.y -= deep; if (touch && Math.abs(p.vy) < 30 && Math.abs(p.va) < 0.5) { p.vx *= 1 - 5 * d; p.va *= 1 - 6 * d; if (Math.hypot(p.vx, p.vy) < 24 && (p.still += d) > 0.12 && touch > 1) p.way = 'rest'; }
+      }
+    }
+  }
+  const st0 = p => { const now = performance.now(); if (now - (p.hit || 0) < 130) return false; p.hit = now; p.hits++; return true; };
+  function drawPiece(c, p, ground) {
+    if (p.way === 'free' || (p.way === 'rest' && p.hits)) { const k = clamp(1 - (ground - p.y) / 260), wide = Math.abs(Math.cos(p.a)) * p.w / 2 + Math.abs(Math.sin(p.a)) * p.h / 2; c.fillStyle = `rgba(0,0,0,${0.42 * k})`; c.beginPath(); c.ellipse(p.x, ground + 3, wide * (1.25 - k * 0.2), 7, 0, 0, 7); c.fill(); }
+    const up = Math.cos(p.a); c.save(); c.translate(p.x, p.y); c.rotate(p.a); tube(c, 0, p.w, [-p.h / 2, p.tk], [p.h / 2, p.bk], up >= -0.05 ? 1 : -1, 0.1 + 0.16 * Math.abs(up));
+    if (p.mark) { const m = p.mark; c.strokeStyle = 'rgba(70,50,34,0.85)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-m.dir * p.w / 2, m.y - m.k * m.dir * p.w / 2); for (let i = 1; i <= 6; i++) { const q = -m.dir * p.w / 2 + m.dir * m.len * i / 6; c.lineTo(q, m.y + m.k * q + (i % 2 ? -3 : 3)); } c.stroke(); }
+    c.restore();
+  }
+
+  /* The blade seen almost edge-on, with its tip at x, y. */
+  function thinBlade(c, img, E, x, y, dir, k, W) { const H = W * img.height / img.width; c.save(); c.translate(x, y); c.scale(dir, 1); c.rotate(Math.atan(k * dir)); c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 12; c.shadowOffsetY = 12; c.scale(1, 0.56); c.drawImage(img, -E.tip * W, -E.pts[N - 1][1] * H, W, H); c.restore(); }
+  /* Steel seen through the thin gap it has made in the paper. */
+  function gap(c, x0, x1, line, steel) { const y = x => line[0] + line[1] * (x - line[2]); c.lineCap = 'butt'; c.strokeStyle = 'rgba(64,46,32,0.9)'; c.lineWidth = steel ? 4.4 : 1.8; c.beginPath(); c.moveTo(x0, y(x0)); c.lineTo(x1, y(x1)); c.stroke(); if (steel) { c.strokeStyle = '#eef4f8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y(x0) - 0.4); c.lineTo(x1, y(x1) - 0.4); c.stroke(); } }
+
+  /* One roll and one knife. The tip follows the hand into the paper. */
+  function cutter(st, img, E, { top, low, w, ground, sharp, onSound, done, say }) {
+    const X = () => st.w / 2, W = () => Math.min(st.w * 0.86, 440), rest = () => w() / 2 + 40, G = () => 2100 * Math.max(0.6, st.h / 600);
+    const o = { state: 'ready', dir: 1, tip: null, k: 0, line: null, body: null, t: 0, drive: false, good: sharp >= 0.62 }; let sum = 0, slow = 0, sent = false, lift = 0;
+    const far = () => Math.min(W() * (E.tip - E.heel) - w() / 2 - 8, w() / 2 + 130), side = () => o.dir * (o.tip[0] - X());
+    const advance = (dx, y) => {
+      if (o.state === 'ready') {
+        o.tip[0] = X() + o.dir * Math.max(-rest() - 50, side() + dx * o.dir); if (y !== null) o.tip[1] = mix(o.tip[1], clamp(y, top() + 46, low() - 44), 0.6);
+        if (side() > -w() / 2) { const k = clamp(o.k, -0.5, 0.5); o.line = [clamp(o.tip[1] + k * o.dir * w() / 2, top() + 44, low() - 40), Math.abs(k) < 0.05 ? 0.05 * o.dir : k, X()]; o.state = 'in'; o.t = st.t; onSound?.('into'); }
+      } else if (o.state === 'in') {
+        // Paper holds back a little, and a poor edge stops halfway.
+        o.tip[0] += Math.max(0, dx * o.dir) * o.dir * (o.good ? 0.5 + sharp * 0.35 : 0.3); if (Math.random() < 0.3) st.juice(X() - o.dir * w() / 2, o.line[0] - o.line[1] * o.dir * w() / 2, '#fffaf0', 1);
+        if (!o.good && side() > -w() * 0.06) { o.state = 'stuck'; o.t = st.t; say(sharp); onSound?.('tear'); const p = o.body = piece(X(), w(), [top(), 0], [low(), 0], G()); p.dir = o.dir; p.whole = true; p.mark = { y: o.line[0] - p.y, k: o.line[1], dir: o.dir, len: w() * 0.5 }; tipOver(p, X() + o.dir * w() / 2, low(), o.dir * 0.9); p.x += 0; }
+        else if (side() > w() / 2 + 3) {
+          o.state = 'through'; o.t = st.t; slow = 0.3; say(sharp); onSound?.('paper'); const p = o.body = piece(X(), w(), [top(), 0], [o.line[0] - 1.5, o.line[1]], G()); p.dir = Math.sign(o.line[1]) || o.dir; p.x0 = X(); p.y0 = o.line[0]; st.juice(X() + o.dir * w() / 2, o.line[0], '#fffaf0', 6);
+        }
+      }
+    };
+    o.down = () => { sum = 0; };
+    o.move = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1]; if (o.drive) return; sum += dx; if (o.state === 'ready') { if (Math.sign(sum) !== o.dir && Math.abs(sum) > 12) { o.dir = Math.sign(sum); o.tip[0] = X() - o.dir * rest(); o.k = 0; } if (Math.abs(dx) > 1) o.k = mix(o.k, clamp(dy / Math.abs(dx) * Math.sign(dx), -0.7, 0.7), 0.35); } if (dx * o.dir > 0 || o.state === 'ready') advance(dx, b[1]); };
+    o.auto = () => { if (o.state === 'ready') { o.drive = true; o.k = 0.22; } };
+    o.step = dt => {
+      if (!o.tip) o.tip = [X() - rest(), mix(top(), low(), 0.42)];
+      if (o.drive && (o.state === 'ready' || o.state === 'in')) advance(o.dir * 620 * dt, null);
+      if (slow > 0) slow -= dt; const d = dt * (slow > 0 ? 0.45 : 1);
+      if (o.state === 'through') { const t = st.t - o.t, goal = t < 0.17 ? far() : -rest() - W(); o.tip[0] = X() + o.dir * mix(side(), goal, 1 - Math.exp(-dt * (t < 0.17 ? 16 : 7))); lift = Math.max(0, t - 0.17); }
+      if (o.state === 'stuck') { const t = st.t - o.t; if (t > 0.22) o.tip[0] = X() + o.dir * mix(side(), -rest() - W(), 1 - Math.exp(-dt * 5)); }
+      if (o.body) { movePiece(o.body, d, ground(), v => onSound?.(v > 0.25 ? 'drop' : 'scrub')); if (!sent && ((o.body.way === 'rest' && st.t - o.t > 1.1) || st.t - o.t > 3.4)) { sent = true; setTimeout(() => { if (st.live) done(); }, 420); } }
+    };
+    o.draw = c => {
+      if (!o.tip) return; const x = X(), q = w(), L = o.line, y = o.state === 'ready' ? o.tip[1] : L[0] + L[1] * (o.tip[0] - x);
+      c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(x + 8, low() + 3, q * 0.66, 7, 0, 0, 7); if (o.state !== 'stuck') c.fill();
+      if (img) thinBlade(c, img, E, o.tip[0], y, o.dir, o.state === 'ready' ? o.k * 0.8 : L[1], W());
+      if (o.state === 'ready') { tube(c, x, q, [top(), 0], [low(), 0]); if (!sum) { const t = st.t * 0.9 % 1; c.globalAlpha = Math.sin(t * Math.PI) * 0.8; c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineCap = 'round'; const ax = x - q * 0.9 + t * q * 2.2, ay = y + 62; c.beginPath(); c.moveTo(ax - 12, ay - 13); c.lineTo(ax, ay); c.lineTo(ax - 12, ay + 13); c.stroke(); c.globalAlpha = 1; } return; }
+      if (o.state === 'stuck') { drawPiece(c, o.body, ground()); return; }
+      const inside = o.state === 'in'; tube(c, x, q, [L[0] + (inside ? 1 : 0), L[1]], [low(), 0]);
+      if (inside) { tube(c, x, q, [top() - 1.5, 0], [L[0] - 0.5, L[1]]); const a = x - o.dir * q / 2; gap(c, a, clamp(o.tip[0], x - q / 2, x + q / 2), L, true); return; }
+      drawPiece(c, o.body, ground()); const back = side(); if (o.body.way === 'stay' || o.body.off < 3) gap(c, x - q / 2, x + q / 2, L, back > q / 2); 
+    };
+    return o;
   }
 
   /* ---------- The fingernail check: a chip grips the nail ---------- */
@@ -314,7 +427,7 @@
       c.save(); c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 24; c.shadowOffsetY = 12; c.drawImage(img, b.x, b.y, b.W, b.H); c.restore();
       c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 2; c.beginPath(); E.pts.forEach((_, i) => c[i ? 'lineTo' : 'moveTo'](...at(i))); c.stroke();
       for (const i of found) { const [X, Y] = at(i); c.fillStyle = '#120d0a'; c.beginPath(); c.moveTo(X - 7, Y + 3); c.lineTo(X, Y - 9); c.lineTo(X + 7, Y + 3); c.fill(); c.strokeStyle = '#ff8a6a'; c.lineWidth = 2.5; c.beginPath(); c.arc(X, Y, 15, 0, 7); c.stroke(); }
-      const s = Math.min(1.25, st.w / 330), wob = grip > 0 ? Math.sin(st.t * 60) * 2 * grip : 0; c.save(); c.translate(x + wob, y + 2); c.scale(s, s); c.rotate(0.12); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12; c.fillStyle = skin; round(c, -19, 6, 38, 900, 19); c.fill(); c.shadowColor = 'transparent'; c.fillStyle = shade(skin, 0.86); round(c, 9, 20, 9, 880, 5); c.fill(); c.fillStyle = grip > 0.2 ? '#fff' : '#fbe6dc'; round(c, -13, 1, 26, 34, 11); c.fill(); c.strokeStyle = shade(skin, 0.7); c.lineWidth = 1.5; c.stroke(); c.beginPath(); c.moveTo(-12, 76); c.quadraticCurveTo(0, 81, 12, 76); c.moveTo(-10, 83); c.quadraticCurveTo(0, 88, 10, 83); c.stroke(); c.restore();
+      const s = Math.min(1.25, st.w / 330), wob = grip > 0 ? Math.sin(st.t * 60) * 2 * grip : 0; c.save(); c.translate(x + wob, y + 2); c.scale(s, s); c.rotate(0.12); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12; c.rotate(Math.PI); c.scale(1.45, 1.45); c.drawImage(handArt(skin, grip > 0.2, true), 24 - HX, -11 - HY, 220, 670); c.restore();
       text(c, 'Feel first, then sharpen', st.w / 2, 32, 22, '#fff3d8'); text(c, keys() ? 'Hold the right arrow: slowly along the edge' : 'Slide slowly along the edge, heel to tip', st.w / 2, 56, 15, '#f0e2cc');
       Craft.probe = { phase: 'nail', x: at(u)[0], y, a: at(0)[0], z: at(N - 1)[0], u, grip, over, found };
     };
@@ -322,9 +435,9 @@
   }
 
   /* ---------- Paper Rolls: slice after slice, and the roll must stay standing ---------- */
-  CutBoard.games.paper = (st, { score, round: show, done }) => {
-    let n = 0, top, cuts, lean, sway, busy, slices, from = null, t0 = 0; const W = () => Math.min(st.w * 0.2, 88), low = () => st.h * 0.78, CUTS = 5;
-    const next = () => { top = [st.h * 0.2, 0]; cuts = 0; lean = 0; sway = 0; busy = false; slices = []; show(n + 1, 3); };
+  CutBoard.games.paper = (st, { score, round: show, done, img = null, onSound }) => {
+    let n = 0, top, cuts, lean, sway, busy, slices = [], from = null, t0 = 0, knife = null; const E = img && edgeOf(img), ground = () => st.h * 0.93, grav = () => 2100 * Math.max(0.6, st.h / 600); const W = () => Math.min(st.w * 0.2, 88), low = () => st.h * 0.78, CUTS = 5;
+    const next = () => { top = [st.h * 0.2, 0]; cuts = 0; lean = 0; sway = 0; busy = false; slices = slices.filter(p => !p.whole).slice(-7); show(n + 1, 3); };
     const over = () => { busy = true; n++; setTimeout(() => { if (st.live) { if (n < 3) next(); else done(); } }, 1250); };
     st.onDown = p => { from = p; t0 = st.t; };
     st.onMove = (a, b) => {
@@ -334,22 +447,23 @@
       if (y < top[0] + 8) { st.say('Over the top. Lower!', x, 50, '#fff', 20); return; }
       if (y > low() - 14) { st.say('That is the stone. Higher!', x, 50, '#fff', 20); return; }
       const level = Math.max(0, 1 - Math.max(0, Math.abs(k) - 0.07) * 2.4), quickly = Math.min(1, fast / 2.2), calmly = 1 - Math.min(1, Math.abs(sway) * 5), q = level * 0.45 + quickly * 0.35 + calmly * 0.2;
-      const room = (low() - y) / (low() - st.h * 0.2); slices.push({ t: st.t, a: top, b: [y, clamp(k, -0.6, 0.6)], d }); top = [y, clamp(k, -0.6, 0.6)]; cuts++; lean += (1 - q) * 0.9 + 0.05; sway = (0.06 + (1 - q) * 0.2) * d; slices.at(-1).vx = d * (130 + fast * 30);
+      const room = (low() - y) / (low() - st.h * 0.2); const line = [y, clamp(k, -0.6, 0.6)], bit = piece(x, w, top, line, grav()); bit.way = 'free'; bit.vx = d * (70 + fast * 26); bit.vy = -70 - Math.random() * 60; bit.va = d * (1.4 + Math.random() * 1.6); bit.wait = 0.07; slices.push(bit); if (slices.length > 9) slices.shift(); knife = { t: st.t, d, line }; top = line; cuts++; lean += (1 - q) * 0.9 + 0.05; sway = (0.06 + (1 - q) * 0.2) * d;
       const pts = Math.round(20 * Math.min(1, q * 1.08)); st.juice(x, y, '#fffaf0', 10);
-      if (lean > 1) { busy = true; score(0); st.say('It fell!', x, 52, '#ffb0a0', 32); st.fell = { t: st.t, d }; over(); return; }
+      if (lean > 1) { busy = true; score(0); st.say('It fell!', x, 52, '#ffb0a0', 32); const p = piece(x, w, top, [low(), 0], grav()); p.dir = d; p.whole = true; tipOver(p, x + d * w / 2, low(), d * 1.1); slices.push(p); st.fell = true; over(); return; }
       score(pts); st.say(q >= 0.9 ? `Perfect! +${pts}` : q > 0.65 ? `+${pts}` : level < 0.7 ? `Keep it level. +${pts}` : quickly < 0.6 ? `Quicker! +${pts}` : `Let it settle first. +${pts}`, x, 52, q >= 0.9 ? '#ffe05a' : '#fff', 25);
       if (cuts >= CUTS) { st.say('Still standing!', x, 88, '#b8f08a', 24); over(); } else if (room < 0.14) { st.say('No paper left', x, 88, '#fff', 20); over(); }
     };
     st.onUp = () => { from = null; };
-    next(); st.fell = null;
+    next(); st.fell = false; let before = st.t;
     st.over = () => {
-      const c = st.c, x = st.w / 2, w = W(); room(c, st.w, st.h); slab(c, x, low() + 4, Math.min(st.w * 0.7, 340), 1000); sway *= 0.972; const a = Math.sin(st.t * 9) * sway, f = st.fell && busy ? st.t - st.fell.t : 0;
-      c.save(); c.translate(x, low()); c.rotate(a + (f ? st.fell.d * Math.min(1.5, f * f * 4) : 0)); c.translate(-x, -low()); tube(c, x, w, top, [low(), 0]); c.restore(); if (!busy) st.fell = null;
-      for (const s of slices) { const t = st.t - s.t; if (t > 1.4) continue; c.save(); c.translate(x + s.vx * t, s.b[0] - 60 * t + 640 * t * t); c.rotate(s.d * t * 2.4); c.translate(-x, -s.b[0]); tube(c, x, w, s.a, s.b, false); c.restore(); }
-      if (!busy) { text(c, `${CUTS - cuts} cut${CUTS - cuts === 1 ? '' : 's'} left`, x, st.h - 18, 17); }
+      const c = st.c, x = st.w / 2, w = W(), dt = Math.min(0.05, st.t - before); before = st.t; room(c, st.w, st.h); slab(c, x, low() + 4, Math.min(st.w * 0.7, 340), 1000); sway *= 0.972; const a = Math.sin(st.t * 9) * sway; if (!busy) st.fell = false;
+      if (knife && st.t - knife.t < 0.3 && E) { const k = (st.t - knife.t) / 0.3, W1 = Math.min(st.w * 0.86, 440), at = k < 0.45 ? mix(-w / 2, W1 * 0.5, k / 0.45) : mix(W1 * 0.5, -w / 2 - W1, (k - 0.45) / 0.55); thinBlade(c, img, E, x + knife.d * at, knife.line[0] + knife.line[1] * knife.d * at, knife.d, knife.line[1], W1); }
+      if (!st.fell) { c.save(); c.translate(x, low()); c.rotate(a); c.translate(-x, -low()); tube(c, x, w, top, [low(), 0]); c.restore(); }
+      for (const p of slices) { movePiece(p, dt, ground(), v => v > 0.25 && onSound?.('drop')); drawPiece(c, p, ground()); }
+      if (!busy) { text(c, `${CUTS - cuts} cut${CUTS - cuts === 1 ? '' : 's'} left`, x, low() + 62, 17); }
       CutBoard.probe.paper = { top: top[0], low: low(), w, sway, busy, cuts };
     };
   };
 
-  Object.assign(Craft, { hone, feel, edgeOf, found: [], last: null });
+  Object.assign(Craft, { hone, feel, edgeOf, parts: { handArt, cutter, room, slab }, found: [], last: null });
 })();

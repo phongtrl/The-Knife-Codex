@@ -531,7 +531,8 @@
       const count = () => {
         if (over) return;
         if (n) { st.say(String(n--), st.w / 2, st.h / 2 + 20, '#ffffff', 56); GameMusic.sound('count'); setTimeout(count, calm.matches ? 300 : 700); return; }
-        start = st.t; CutBoard.games[g](st, api);
+        start = st.t; if (g !== 'paper') { CutBoard.games[g](st, api); return; }
+        A.bigKnife(knifeIds().find(k => ['gyuto', 'santoku', 'bunka', 'sujihiki'].includes(D.base(k))) || knifeIds()[0]).then(img => { if (!over) CutBoard.games.paper(st, { ...api, img, onSound: n => GameMusic.sound(n) }); });
       };
       count();
       onA = () => { if (CutBoard.probe.off !== null) st.key?.(); };

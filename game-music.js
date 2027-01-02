@@ -150,6 +150,8 @@ const GameMusic = (() => {
       nail: () => { hit(ac, out, t, 0.025, 0.2); tone(ac, out, 'triangle', 1500, t, 0.03, 0.1, 0.5); },
       wipe: () => { band(t, 0.28, 900, 0.14); band(t + 0.3, 0.25, 1100, 0.12); },
       paper: () => { band(t, 0.2, 4200, 0.3, 7600); tone(ac, out, 'sine', 3100, t, 0.35, 0.018); },
+      into: () => { band(t, 0.16, 2600, 0.16, 3600); },
+      drop: () => { tone(ac, out, 'triangle', 150, t, 0.09, 0.15, 0.55); band(t, 0.09, 700, 0.2); },
       tear: () => { for (let i = 0; i < 7; i++) band(t + i * 0.045, 0.04, 1500 + Math.random() * 1500, 0.26); },
       count: () => tone(ac, out, 'square', 660, t, 0.1, 0.05) }[name] || (() => {}))();
   }

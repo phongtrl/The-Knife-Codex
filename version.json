@@ -3,6 +3,15 @@
   "builtAt": "",
   "history": [
     {
+      "version": "6.1",
+      "date": "2027-01-02",
+      "title": "Hands in pixels",
+      "changes": [
+        "The chef's hands in Knife Journey are now pixel drawings with ink lines and flat colours, so they match the rest of the game. The grip is the same as before",
+        "On a computer, the lines beside the small map are no longer cut off when your goal is long"
+      ]
+    },
+    {
       "version": "6.0",
       "date": "2027-01-02",
       "title": "Bigger cities",

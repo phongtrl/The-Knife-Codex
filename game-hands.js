@@ -1,61 +1,61 @@
-/* The Knife Journey: the chef's hands.
-   Four pictures in assets/hands, rendered from a posed 3D hand: the grip on the
+/* The Knife Journey: the chef's hands, as pixel drawings.
+   Four small pictures in assets/hands, made from a posed hand: the grip on the
    handle from above and from the front, two fingers pressing on the blade, and
-   one finger pointing. Each picture is five grey layers on top of each other:
-   light, outline, skin tint and nails, cloth, and either "in front of the
-   knife" or the shadow. Here they get the colours of the player's chef. */
+   one finger pointing. Each point holds a number (red: which ink, green: in front
+   of the knife). Here they get the colours of the player's chef. */
 const Hands = (() => {
   'use strict';
-  const PX = 2.2;      // picture points for each millimetre
-  // Where the picture starts, in millimetres from the point that is held.
-  const ART = { grip: [-610, 48.18], 'grip-side': [-340, 190], press: [-81.82, 25.91], point: [-70, 20] };
-  const raw = {}, done = new Map(); let loading = null;
-  const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
+  const MM = 2.5;      // one pixel of a hand is this many millimetres wide
+  // Where the picture starts, in pixels from the point that is held.
+  const ART = { grip: [-105, -18], 'grip-side': [-136, -62], press: [-21, -7], point: [-4, -5] };
+  // The knife lies at this angle on the stone, and the grip is drawn that way.
+  const LIES = { grip: 0.64 };
+  const INK = '#2b2430', raw = {}, done = new Map(); let loading = null;
+  const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
   function load() {
     const v = document.querySelector('meta[name="app-build"]')?.content || 'dev';
     return loading ||= Promise.all(Object.keys(ART).map(n => new Promise(ok => {
-      const im = new Image(); im.onload = () => { raw[n] = im; ok(); }; im.onerror = () => { loading = null; ok(); }; im.src = `assets/hands/${n}.webp?v=${v}`;
+      const im = new Image(); im.onload = () => { raw[n] = im; ok(); }; im.onerror = () => { loading = null; ok(); }; im.src = `assets/hands/${n}.png?v=${v}`;
     })));
+  }
+
+  /* ink, dark skin, skin, light skin, nail, line between fingers, dark cloth, cloth, light cloth, cloth line, fold in the skin */
+  function inks(skin, cloth, white) {
+    const S = rgb(skin), K = rgb(cloth), I = rgb(INK), dark = S.map((v, i) => v * [0.74, 0.6, 0.58][i]);
+    const light = mix(S.map(v => Math.min(255, v * 1.3)), mix(S, [255, 245, 220], 0.38), Math.min(1, (S[0] * 0.3 + S[1] * 0.59 + S[2] * 0.11) / 184));
+    return [I, dark, S, light, white ? mix(S, [255, 250, 240], 0.82) : mix(S, [255, 219, 214], 0.6), mix(dark, I, 0.45), mix(K, I, 0.42), K, K.map(v => Math.min(255, v * 1.14 + 14)), mix(K, I, 0.72), mix(S, dark, 0.5)];
   }
 
   /* One painted hand. part: 'all' (with its shadow), 'over' (only what is in front of the knife). */
   function paint(name, skin, cloth, part, white) {
     const key = [name, skin, cloth, part, white].join(); if (done.has(key)) return done.get(key); if (!raw[name]) return null;
-    if (done.size > 14) done.clear();
-    const w = raw[name].naturalWidth, h = raw[name].naturalHeight / 5, from = document.createElement('canvas'); from.width = w; from.height = h * 5; const f = from.getContext('2d', { willReadFrequently: true }); f.drawImage(raw[name], 0, 0); const g = f.getImageData(0, 0, w, h * 5).data, n = w * h;
-    const to = document.createElement('canvas'); to.width = w; to.height = h; const c = to.getContext('2d'), out = c.createImageData(w, h), o = out.data, S = hex(skin), K = hex(cloth), lum = S[0] * 0.3 + S[1] * 0.59 + S[2] * 0.11, KL = K[0] * 0.3 + K[1] * 0.59 + K[2] * 0.11, mix = (a, b, k) => a + (b - a) * k, lim = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-    const DK = [0.5, 0.33, 0.3], MD = [0.86, 0.76, 0.72], WM = [1.06, 0.8, 0.76], NB = [1, 0.8, 0.75], NW = [1, 0.95, 0.91], FR = [0.98, 0.95, 0.9], split = name.startsWith('grip');
-    for (let i = 0; i < n; i++) {
-      const q = i * 4; let a = g[(n + i) * 4] / 255; const last = g[(4 * n + i) * 4] / 255, drop = split || part === 'over' ? 0 : last * 0.46;
-      if (part === 'over') a *= split ? lim((last / Math.max(a, 0.05) - 0.25) * 2) : 1;
-      if (a < 0.004 && drop < 0.004) continue;
-      const s = g[i * 4] / 255 * 1.3, tint = g[(2 * n + i) * 4] / 255, cl = g[(3 * n + i) * 4] / 255, t = lim((s - 0.3) / 0.78, 0, 1.25), full = a + drop * (1 - a);
-      for (let j = 0; j < 3; j++) {
-        const dark = S[j] * DK[j] * (0.8 + 0.2 * lum), mid = S[j] * MD[j], lite = Math.min(1, S[j] * 1.06 + 0.045);
-        let v = t < 0.45 ? mix(dark, mid, t / 0.45) : t < 0.85 ? mix(mid, S[j], (t - 0.45) / 0.4) : mix(S[j], lite, (t - 0.85) / 0.3);
-        if (tint < 0.48) v *= mix(1, WM[j], 0.22 * lim(tint / 0.45));
-        else { const nail = Math.min(1, mix(S[j], (white ? NW[j] : NB[j]) * (0.72 + 0.28 * lum), white ? 0.62 : 0.45)) * (0.55 + 0.5 * s), edge = Math.min(1, FR[j] * (0.5 + 0.55 * s) * (0.62 + 0.38 * lum)); v = mix(mix(v, nail, lim((tint - 0.5) / 0.25)), edge, lim((tint - 0.75) / 0.25)); }
-        if (cl > 0) v = mix(v, (K[j] * 0.86 + KL * 0.14) * (0.2 + 0.78 * Math.pow(s, 1.35)) + 0.015, cl);
-        o[q + j] = 255 * lim(v) * a / full;
-      }
-      o[q + 3] = 255 * full;
+    if (done.size > 24) done.clear();
+    const w = raw[name].naturalWidth, h = raw[name].naturalHeight, cv = document.createElement('canvas'); cv.width = w + 3; cv.height = h + 3;
+    const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(raw[name], 0, 0);
+    const from = c.getImageData(0, 0, w, h).data, to = c.createImageData(w + 3, h + 3), o = to.data, P = inks(skin, cloth, white), over = part === 'over';
+    const at = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return 0; const q = (y * w + x) * 4; return over && from[q + 1] < 128 ? 0 : Math.round(from[q] / 20); };
+    const [dx, dy] = over ? [1, 2] : [2, 3], shade = over || !name.startsWith('grip');
+    for (let y = 0; y < h + 3; y++) for (let x = 0; x < w + 3; x++) {
+      const q = (y * (w + 3) + x) * 4, n = at(x, y);
+      if (n) { o[q] = P[n - 1][0]; o[q + 1] = P[n - 1][1]; o[q + 2] = P[n - 1][2]; o[q + 3] = 255; }
+      else if (shade && at(x - dx, y - dy)) { o[q] = 20; o[q + 1] = 14; o[q + 2] = 24; o[q + 3] = 80; }
     }
-    c.putImageData(out, 0, 0);
-    if (part === 'over') {      // its soft shadow on the knife, painted once
-      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const d = cv.getContext('2d'); d.shadowColor = 'rgba(0,0,0,0.4)'; d.shadowBlur = 9 * PX; d.shadowOffsetX = 2 * PX; d.shadowOffsetY = 4 * PX; d.drawImage(to, 0, 0); done.set(key, cv); return cv;
-    }
-    done.set(key, to); return to;
+    c.putImageData(to, 0, 0); done.set(key, cv); return cv;
   }
 
-  /* Draw one with its held point at 0, 0. size: screen points for each millimetre. */
+  /* Draw one with its held point at 0, 0. size: screen points for each millimetre.
+     Every pixel of the hand covers the same whole number of screen points. */
   function draw(c, name, { skin, cloth = '#34558a', size = 1, part = 'all', white = false }) {
-    const im = paint(name, skin, cloth, part, white); if (!im) return; const [x, y] = ART[name];
-    c.imageSmoothingQuality = 'high'; c.drawImage(im, x * size, -y * size, im.width / PX * size, im.height / PX * size);
+    const im = paint(name, skin, cloth, part, white); if (!im) return;
+    c.save(); if (LIES[name]) c.rotate(LIES[name]);
+    const m = c.getTransform(), s = Math.hypot(m.c, m.d) || 1, u = Math.max(1, Math.round(size * MM * s)) / s;
+    c.setTransform(m.a, m.b, m.c, m.d, Math.round(m.e), Math.round(m.f)); c.imageSmoothingEnabled = false;
+    c.drawImage(im, ART[name][0] * u, ART[name][1] * u, im.width * u, im.height * u); c.restore();
   }
-  /* Paint what is needed soon, a little at a time, so nothing stutters later. */
+  /* Load and paint what is needed soon, so nothing stutters later. */
   async function prepare({ skin, cloth = '#34558a' }, list) {
-    await load(); for (const [name, part, white = false] of list) { await new Promise(r => setTimeout(r, 30)); paint(name, skin, cloth, part, white); }
+    await load(); for (const [name, part, white = false] of list) paint(name, skin, cloth, part, white);
   }
   return { load, draw, paint, prepare, get ready() { return Object.keys(raw).length === Object.keys(ART).length; } };
 })();

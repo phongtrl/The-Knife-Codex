@@ -860,6 +860,21 @@
     box.innerHTML = `<span><b>Goal</b> ${escapeHtml(text)}</span><em>Quests${n ? ` ${n}` : ''}</em>`;
   }
 
+  /* On a computer: when the goal is long or the window is low, leave out whole
+     lines of today's list, never half a line. */
+  let fitKey = '';
+  function fitDeck() {
+    const list = el('g-today'), deck = list.parentElement, last = deck.lastElementChild;
+    if (!list.offsetParent && !list.dataset.fit) return;
+    const key = [deck.clientWidth, deck.clientHeight, el('g-goal').offsetHeight, list.textContent].join();
+    if (key === fitKey) return;
+    fitKey = key;
+    for (const how of ['', 'short', 'none']) {
+      list.dataset.fit = how;
+      if (last.getBoundingClientRect().bottom <= deck.getBoundingClientRect().bottom - 8) break;
+    }
+  }
+
   async function master(p) {
     const town = map.town, t = map.t, q = G.quest[town] ||= {};
     if (await parcel(p)) return;
@@ -1991,7 +2006,7 @@
       stepPassage(dt);
     }
     draw(now);
-    if (now - miniAt > 180) { miniAt = now; P.mini(el('g-mini').firstElementChild); }
+    if (now - miniAt > 180) { miniAt = now; P.mini(el('g-mini').firstElementChild); fitDeck(); }
     requestAnimationFrame(loop);
   }
 

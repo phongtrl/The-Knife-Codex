@@ -2694,11 +2694,10 @@ html:not(:has(body.gated)) { overflow-y: scroll; }
   .game .g-say { left: max(6px, calc(50% - 330px)); right: max(6px, calc(50% - 330px)); }
   .game .g-panel { left: max(0px, calc(50% - 380px)); right: max(0px, calc(50% - 380px)); box-shadow: 0 0 0 100vmax rgba(40, 24, 20, 0.78); }
   .game .g-plan { max-width: 580px; margin-inline: auto; }
-  .g-deck { justify-content: flex-start; } .g-deck .g-controls { position: relative; margin-top: auto; }
+  .g-deck { justify-content: flex-start; } .g-deck .g-goal { flex: none; } .g-deck .g-goal span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; } .g-deck .g-controls { position: relative; flex: none; margin-top: auto; padding-top: 18px; }
   .g-dpad { grid-template: ". u ." 42px "l . r" 42px ". d ." 42px / 42px 42px 42px; } .g-dpad::before { inset: -6px; } .g-knob { width: 50px; height: 50px; margin: -25px; } .g-ab button { width: 50px; height: 50px; } .g-ab { margin-bottom: 44px; } .g-controls .g-start { position: absolute; right: 14px; bottom: 0; }
-  .game .g-mini { display: block; flex: none; width: 100%; padding: 0; background: #552e24; border: 3px solid var(--g-ink); border-radius: 10px; overflow: hidden; cursor: pointer; line-height: 0; } .g-mini canvas { width: 100%; max-height: 25vh; object-fit: contain; image-rendering: pixelated; }
-  .g-today { display: grid; gap: 0.25rem; min-height: 0; overflow: hidden; color: #f8e8d0; font-size: 0.84rem; line-height: 1.3; } .g-today b { font: 400 0.95rem/1.3 var(--g-pixel); color: #f8c860; } .g-today span { display: flex; justify-content: space-between; gap: 0.6rem; } .g-today em { flex: none; font-style: normal; color: #f8c860; } .g-today .on { opacity: 0.6; }
-  @media (max-height: 800px) { .g-today b:nth-of-type(2), .g-today b:nth-of-type(2) ~ span { display: none; } .g-mini canvas { max-height: 22vh; } }
+  .game .g-mini { display: block; flex: 1 1 0; min-height: 120px; max-height: 242px; width: 100%; padding: 0; background: #552e24; border: 3px solid var(--g-ink); border-radius: 10px; overflow: hidden; cursor: pointer; line-height: 0; } .g-mini canvas { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+  .g-today { display: block; flex: 0 0 auto; color: #f8e8d0; font-size: 0.84rem; line-height: 1.3; } .g-today b { font: 400 0.95rem/1.3 var(--g-pixel); color: #f8c860; } .g-today span { display: flex; justify-content: space-between; gap: 0.6rem; margin-top: 0.25rem; } .g-today b { display: block; } .g-today b ~ b { margin-top: 0.35rem; } .g-today[data-fit="short"] b ~ b, .g-today[data-fit="short"] b ~ b ~ span, .g-today[data-fit="none"] { display: none; } .g-today em { flex: none; font-style: normal; color: #f8c860; } .g-today .on { opacity: 0.6; }
 }
 
 /* Sound settings. */

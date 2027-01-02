@@ -1,5 +1,5 @@
-The hand pictures in this folder were posed, refined and rendered for The Knife
-Codex. The base hand mesh and skeleton come from the WebXR Input Profiles
+The hand pictures in this folder were posed, refined and drawn as pixel art for
+The Knife Codex. The base hand mesh and skeleton come from the WebXR Input Profiles
 project (generic-hand, https://github.com/immersive-web/webxr-input-profiles),
 used under the MIT License:
 

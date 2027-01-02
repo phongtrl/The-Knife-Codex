@@ -227,6 +227,8 @@ const GamePlaces = api => {
     api.townMap(town).people.forEach(q => { if (q.mark && known(town, D.areaAt(town, ...q.at))) dot(...q.at, q.mark === '?' ? '#a8e0a0' : q.mark === 's' ? '#ff8a78' : '#f8c860', 5); });
     const [hx, hy] = m.room ? Object.entries(p.doors).find(([, k]) => k === m.room)[0].split(',').map(Number) : [me.x, me.y];
     dot(hx, hy, Math.floor(performance.now() / 500) % 2 || calm.matches ? '#e8402c' : '#ffffff');
+    // When there is little room, the map shows the part around the chef.
+    cv.style.objectPosition = `${Math.round(hx / p.w * 100)}% ${Math.round(hy / p.h * 100)}%`;
   }
 
   /* What is left to do today, beside the screen. */

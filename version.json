@@ -3,6 +3,21 @@
   "builtAt": "",
   "history": [
     {
+      "version": "5.0",
+      "date": "2027-01-02",
+      "title": "Sharpening, the NAIFU way",
+      "changes": [
+        "Sharpening in Knife Journey is completely new and follows NAIFU's own step by step routine",
+        "Wet the stone, raise a burr along the whole edge, turn the knife, count down 10, 8, 6, 4, 2 with a lighter hand each time, then strop",
+        "The final test: cut a standing paper roll. A good edge goes straight through, a poor one tears it",
+        "Feel first: slide a fingernail along the edge to find the chips a customer's knife has",
+        "New sounds: you hear steel on stone, softer and higher on finer stones, and the music steps back",
+        "New chef challenge: Paper Rolls. Slice a standing roll five times without knocking it over",
+        "Five sharpening ranks, from Beginner to Togishi, and a result card that shows what to work on",
+        "A new guide at the whetstone bench: How to sharpen"
+      ]
+    },
+    {
       "version": "4.1",
       "date": "2027-01-02",
       "title": "Sixteen whetstones and tools",

@@ -67,7 +67,7 @@
   ].map(([id, name, text, now, goal, yen]) => ({ id: `long-${id}`, name, text, now, goal, yen })));
   D.long.push(
     { id: 'long-games1', name: 'Good Sport', text: 'Win 15 chef challenges', now: g => g.stats.games || 0, goal: 15, yen: 5000 },
-    { id: 'long-games2', name: 'The One to Beat', text: 'Beat every chef in every challenge', now: g => Object.keys(g.games).length, goal: 36, yen: 25000 }
+    { id: 'long-games2', name: 'The One to Beat', text: 'Beat every chef in every challenge', now: g => Object.keys(g.games).length, goal: 45, yen: 25000 }
   );
   D.daily.push(['games', 1, 'Win a chef challenge']);
   D.achievements.push(

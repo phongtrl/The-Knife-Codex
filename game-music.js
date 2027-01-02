@@ -106,6 +106,30 @@ const GameMusic = (() => {
     }
     if (ac.state !== 'running') ac.resume().catch(() => {});
   }
+  /* A soft rush of noise around one pitch. */
+  function band(t, len, f, vol, to = f) {
+    const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter();
+    s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = 0.9; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(b); b.connect(g); g.connect(gains.fx); s.start(t); s.stop(t + len + 0.02);
+  }
+  /* Steel on stone, for as long as the hand moves. The finer the stone, the
+     softer and higher it sounds; the two directions sound a little different. */
+  let rubbing = null;
+  function scrape(v, grit = 1000, way = 1) {
+    if (!on || !ac || ac.state !== 'running') return;
+    if (!rubbing) {
+      if (!v) return;
+      const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(), len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      let low = 0; for (let i = 0; i < len; i++) { const n = Math.random() * 2 - 1; low = low * 0.72 + n * 0.28; d[i] = low * (Math.random() < 0.004 ? 2.4 : 1); }
+      s.buffer = buf; s.loop = true; b.type = 'bandpass'; b.Q.value = 0.7; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(gains.fx); s.start(); rubbing = { b, g };
+    }
+    const n = grit === 'strop' ? 300 : grit === 'diamond' ? 400 : grit === 'hana' ? 9000 : +grit || 1000, f = 1100 + Math.log2(n / 100) * 520, t = ac.currentTime;
+    rubbing.b.frequency.setTargetAtTime((f + v * 900) * (way > 0 ? 1 : 1.16), t, 0.03);
+    rubbing.g.gain.setTargetAtTime(v ? (0.1 + v * 0.34) * (grit === 'strop' ? 0.5 : 1.15 - Math.min(0.55, Math.log2(n / 100) * 0.08)) : 0, t, v ? 0.025 : 0.06);
+  }
+  /* Softer music while you sharpen, so you can hear the stone. */
+  function hush(yes) { if (gains.music) gains.music.gain.setTargetAtTime(loud('music') * (yes ? 0.3 : 1), ac.currentTime, 0.4); }
   function sound(name) {
     if (!on || !ac || ac.state !== 'running') return;
     const t = ac.currentTime, out = gains.fx;
@@ -120,12 +144,19 @@ const GameMusic = (() => {
       knock: () => { tone(ac, out, 'triangle', 210, t, 0.1, 0.16, 0.5); hit(ac, out, t, 0.04, 0.08, true); },
       steam: () => { hit(ac, out, t, 1.1, 0.14); hit(ac, out, t + 0.1, 0.9, 0.1, true); },
       scrub: () => hit(ac, out, t, 0.08, 0.05),
+      stroke: () => { band(t, 0.09, 2600 + Math.random() * 500, 0.16); },
+      turn: () => { tone(ac, out, 'sine', 2350 + Math.random() * 120, t, 0.05, 0.012); },
+      water: () => { for (let i = 0; i < 4; i++) { const a = t + i * 0.035 + Math.random() * 0.02; tone(ac, out, 'sine', 700 + Math.random() * 900, a, 0.06, 0.035, 1.7); } hit(ac, out, t, 0.12, 0.03); },
+      nail: () => { hit(ac, out, t, 0.025, 0.2); tone(ac, out, 'triangle', 1500, t, 0.03, 0.1, 0.5); },
+      wipe: () => { band(t, 0.28, 900, 0.14); band(t + 0.3, 0.25, 1100, 0.12); },
+      paper: () => { band(t, 0.2, 4200, 0.3, 7600); tone(ac, out, 'sine', 3100, t, 0.35, 0.018); },
+      tear: () => { for (let i = 0; i < 7; i++) band(t + i * 0.045, 0.04, 1500 + Math.random() * 1500, 0.26); },
       count: () => tone(ac, out, 'square', 660, t, 0.1, 0.05) }[name] || (() => {}))();
   }
   return {
-    play, unlock, sound, level, setLevel, get on() { return on; },
+    play, unlock, sound, scrape, hush, level, setLevel, get on() { return on; },
     toggle() { on = !on; try { localStorage.setItem('kj-music', on ? 'on' : 'off'); } catch (e) { /* not saved */ } if (!on) { fade(); want = ''; } else unlock(); return on; },
-    sleep() { if (ac?.state === 'running') ac.suspend().catch(() => {}); },
+    sleep() { scrape(0); if (ac?.state === 'running') ac.suspend().catch(() => {}); },
     /* For tests: a tune as raw sound. */
     async render(id, seconds = 20) { const c = new OfflineAudioContext(1, 22050 * seconds, 22050), old = [out, pulse, noise]; setup(c); const s = songs[id], l = 60 / s.bpm / 2; for (let n = 0; n * l < seconds; n++) playStep(c, out, s, n, n * l, l, 0); const b = await c.startRendering(); [out, pulse, noise] = old; return b.getChannelData(0); },
     songs

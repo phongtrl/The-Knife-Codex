@@ -81,8 +81,8 @@ const GAME_DATA = (() => {
   const repairs = [
     { fit: ['medium'], pay: 1, line: 'It crushes tomatoes. Just plain dull.', why: 'Dull but not damaged: start on a medium stone, around 1000.' },
     { fit: ['medium'], pay: 1, line: 'It hasn’t seen a stone for a year.', why: 'A medium stone does the main work. Most cooks need nothing more.' },
-    { fit: ['medium', 'coarse'], pay: 1.05, line: 'I can feel tiny chips with my fingernail.', why: 'Small chips usually come out on a 1000. If they won’t, go coarse for a moment.' },
-    { fit: ['coarse'], pay: 1.2, line: 'My son opened a tin with it. Look at these chips!', why: 'Deep chips need a coarse stone, 120 to 400. Then you build the edge up again.' },
+    { fit: ['medium', 'coarse'], pay: 1.05, chips: 2, line: 'My nail catches on the edge somewhere.', why: 'Small chips usually come out on a 1000. If they won’t, go coarse for a moment.' },
+    { fit: ['coarse'], pay: 1.2, chips: 4, line: 'My son opened a tin with it. Can you save it?', why: 'Deep chips need a coarse stone, 120 to 400. Then you build the edge up again.' },
     { fit: ['coarse', 'medium'], pay: 1.15, knife: 'nakiri', line: 'It is sharp, but it gets stuck in every carrot.', why: 'The blade is too thick behind the edge. Thin it on a coarse or medium stone.' },
     { fit: ['fine'], pay: 1.4, line: 'It cuts, but it feels scratchy. I want it smooth.', why: 'A fine stone takes out the scratches and polishes the edge.' },
     { fit: ['fine', 'very-fine'], pay: 1.5, knife: 'sujihiki', line: 'I slice roast beef all evening. Can you make it glide?', why: 'A fine or very fine stone is right for clean slices.' },

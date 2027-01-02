@@ -14,69 +14,8 @@ const Craft = (() => {
   /* A tinted copy of a picture, for glowing steel. */
   function tint(img, fill) { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const c = cv.getContext('2d'); c.drawImage(img, 0, 0); c.globalCompositeOperation = 'source-in'; fill(c, cv.width, cv.height); return cv; }
 
-  /* ---------- Sharpening on the stone ----------
-     Move up and down on the stone and stay in the moving green lane: that is the
-     angle. Three parts of the edge, until the burr comes; then turn the knife. */
-  const STONE = { 120: ['#5c5a5e', '#414046'], 220: ['#77706c', '#585250'], 400: ['#8a7266', '#6a5448'], diamond: ['#aeb8c2', '#87929e'], 800: ['#b05a44', '#8a4434'], 1000: ['#c4704c', '#a0543a'], 2000: ['#cf9058', '#ab7040'], 3000: ['#d8b878', '#b8965a'], 5000: ['#d4c894', '#b4a670'], 6000: ['#ece4d0', '#cfc4a8'], 8000: ['#dfe6e2', '#bccac6'], 10000: ['#f6f4f0', '#dcd8e0'], hana: ['#a8a878', '#7e8058'], strop: ['#a06a42', '#7c4c2c'], truing: ['#9a9aa0', '#74747c'], eraser: ['#c8a088', '#a87c64'] };
-  function hone(host, { img, grit = 1000, speed = 1, easy = 1, bite = 1, calm, keys, onSound }) {
-    if (quick()) return quick();
-    const [top, low] = STONE[grit] || STONE[1000];
-    const st = CutBoard.stage(host, { calm, back(c, w, h) {
-      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3e5a66'); g.addColorStop(1, '#26363e'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.fillStyle = 'rgba(255,255,255,0.05)'; for (let y = 10; y < h; y += 26) c.fillRect(0, y, w, 2);
-    } });
-    let side = 0, part = 0, fill = 0, sum = 0, way = 0, turn = 0, wait = false, over = false, lastY = null, shown = 0.5, kx = 0, sweep = null;
-    const burr = [0, 0, 0];
-    const box = () => { const sw = Math.min(st.w * 0.6, 230), sh = st.h * 0.74; return { x: st.w / 2, sw, sh, y: st.h * 0.19 }; };
-    const lane = () => Math.sin(st.t * 0.75 * speed + side * 2) * 0.62 + Math.sin(st.t * 0.31 * speed) * 0.3;      // -1 to 1 across the stone
-    const tol = 0.17 * easy;
-    const rub = (x, y0, y1) => {
-      if (wait || over || turn > 0) return;
-      const b = box(), len = Math.abs(y1 - y0) / b.sh; if (!len) return;
-      const off = Math.abs((x - b.x) / (b.sw / 2) - lane()), q = clamp(1.04 - Math.max(0, off - tol) / 0.55);
-      sum += q * len; way += len; fill += len * (0.35 + 0.65 * q) / (2.3 * bite); burr[part] = clamp(fill);
-      shown += ((y1 - b.y) / b.sh - shown) * 0.5;
-      if (Math.random() < 0.3) { st.juice(b.x + (Math.random() - 0.5) * b.sw, y1, 'rgba(210,214,210,0.7)', 2); }
-      if (fill >= 1) {
-        st.say('Burr!', b.x, y1 - 24, '#ffe05a', 28); st.juice(b.x, y1, '#ffe9a0', 16); onSound?.('perfect'); fill = 0; part++;
-        if (part > 2) { if (side) { over = true; const q2 = way ? sum / way : 0; word(st, q2, st.w / 2, st.h * 0.55); finish(st, done, q2, 900); } else wait = true; }
-      }
-    };
-    let done;
-    const flip = () => { if (!wait) return; wait = false; side = 1; part = 0; fill = 0; burr.fill(0); turn = 1; onSound?.('cut'); };
-    st.onDown = () => { if (wait) flip(); lastY = null; };
-    st.onMove = (a, b) => { rub(b[0], a[1], b[1]); };
-    st.onFrame = dt => {
-      const c = st.c, b = box(), L = lane();
-      turn = Math.max(0, turn - dt * 2.4);
-      if (sweep) { const from = sweep.y; sweep.y += sweep.d * dt * b.sh * 2.6; const end = b.y + (sweep.d > 0 ? b.sh * 0.95 : b.sh * 0.05); if ((sweep.y - end) * sweep.d >= 0) { sweep.y = end; } rub(b.x + kx * b.sw / 2, from, sweep.y); if (sweep.y === end) { lastY = end; sweep = null; } }
-      // The stone in its holder.
-      c.fillStyle = '#22170f'; round(c, b.x - b.sw / 2 - 12, b.y - 10, b.sw + 24, b.sh + 24, 10); c.fill();
-      let g = c.createLinearGradient(b.x - b.sw / 2, 0, b.x + b.sw / 2, 0); g.addColorStop(0, low); g.addColorStop(0.5, top); g.addColorStop(1, low); c.fillStyle = g; round(c, b.x - b.sw / 2, b.y, b.sw, b.sh, 6); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.09)'; for (let i = 0; i < 46; i++) c.fillRect(b.x - b.sw / 2 + ((i * 53) % 97) / 97 * b.sw, b.y + ((i * 71) % 89) / 89 * b.sh, 2, 2);
-      if (grit === 'diamond') { c.fillStyle = 'rgba(60,70,80,0.35)'; for (let y = 8; y < b.sh - 4; y += 14) for (let x = 8 + (y % 28 ? 0 : 7); x < b.sw - 4; x += 14) c.fillRect(b.x - b.sw / 2 + x, b.y + y, 4, 4); }
-      if (grit === 'hana') { c.strokeStyle = 'rgba(90,70,40,0.35)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(b.x - b.sw / 2, b.y + b.sh * (0.15 + i * 0.22)); c.bezierCurveTo(b.x - 30, b.y + b.sh * (0.08 + i * 0.25), b.x + 30, b.y + b.sh * (0.28 + i * 0.2), b.x + b.sw / 2, b.y + b.sh * (0.14 + i * 0.24)); c.stroke(); } }
-      // The lane: where the angle is right.
-      const lx = b.x + L * b.sw / 2, lw = b.sw * tol; g = c.createLinearGradient(lx - lw, 0, lx + lw, 0); g.addColorStop(0, 'rgba(110,230,130,0)'); g.addColorStop(0.3, 'rgba(110,230,130,0.55)'); g.addColorStop(0.7, 'rgba(110,230,130,0.55)'); g.addColorStop(1, 'rgba(110,230,130,0)');
-      c.save(); round(c, b.x - b.sw / 2, b.y, b.sw, b.sh, 6); c.clip(); c.fillStyle = g; c.fillRect(lx - lw, b.y, lw * 2, b.sh); c.restore();
-      // The knife lies across the stone and follows the hand.
-      if (img) {
-        const W = Math.max(st.w * 1.35, 420), H = W * img.height / img.width, at = 0.42 + [0.1, 0.27, 0.44][Math.min(2, part)], y = b.y + clamp(shown, 0.05, 0.95) * b.sh, k = turn > 0 ? Math.cos(turn * Math.PI) : 1, s = side ? -1 : 1;
-        c.save(); c.translate(b.x - W * at, y); c.globalAlpha = 0.28; c.filter = 'none'; c.fillStyle = '#000'; c.globalAlpha = 1;
-        c.scale(1, s * (turn > 0 ? -k : 1)); c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 12; c.shadowOffsetY = 8; c.drawImage(img, 0, -H * 0.55, W, H); c.restore();
-      }
-      if (keys()) { const x = b.x + kx * b.sw / 2; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, b.y - 4); c.lineTo(x, b.y + b.sh + 4); c.stroke(); }
-      // The burr along the edge, and what to do.
-      const bw = Math.min(st.w - 40, 300) / 3; ['Heel', 'Middle', 'Tip'].forEach((n, i) => { const x = st.w / 2 + (i - 1.5) * bw + 4; c.fillStyle = 'rgba(0,0,0,0.4)'; round(c, x, 34, bw - 8, 10, 5); c.fill(); c.fillStyle = burr[i] >= 1 ? '#ffe05a' : '#7ce07a'; if (burr[i] > 0.04) { round(c, x, 34, (bw - 8) * burr[i], 10, 5); c.fill(); } text(c, n, x + bw / 2 - 4, 24, 14, i === part && !wait ? '#ffe9a0' : '#c8d4d8'); });
-      if (wait) { c.fillStyle = 'rgba(20,24,30,0.55)'; c.fillRect(0, st.h * 0.4, st.w, 74); text(c, 'You feel the burr!', st.w / 2, st.h * 0.4 + 31, 22, '#ffe05a'); text(c, keys() ? 'Press Space to turn the knife' : 'Tap to turn the knife', st.w / 2, st.h * 0.4 + 57, 17); }
-      Craft.probe = { lane: L, wait, box: b, over, kx };
-    };
-    return {
-      result: new Promise(d => { done = d; }),
-      press() { if (wait) { flip(); return; } if (sweep || over) return; const b = box(), down = lastY === null || lastY < b.y + b.sh / 2; sweep = { y: lastY ?? b.y + b.sh * 0.05, d: down ? 1 : -1 }; },
-      dir(d) { if (d === 'left') kx = clamp(kx - 0.13, -1, 1); if (d === 'right') kx = clamp(kx + 0.13, -1, 1); }
-    };
-  }
+  /* Stone colours: top and side. Sharpening itself is in game-hone.js. */
+  const STONE = { 120: ['#5c5a5e', '#414046'], 220: ['#77706c', '#585250'], 400: ['#8a7266', '#6a5448'], diamond: ['#aeb8c2', '#87929e'], 800: ['#b05a44', '#8a4434'], 1000: ['#45b06a', '#2f8a50'], 2000: ['#cf9058', '#ab7040'], 3000: ['#d8b878', '#b8965a'], 5000: ['#d4c894', '#b4a670'], 6000: ['#ece4d0', '#cfc4a8'], 8000: ['#dfe6e2', '#bccac6'], 10000: ['#f6f4f0', '#dcd8e0'], hana: ['#a8a878', '#7e8058'], strop: ['#7a8a5c', '#566440'], truing: ['#9a9aa0', '#74747c'], eraser: ['#c8a088', '#a87c64'] };
 
   /* ---------- Hammering: a ring closes on a spot, tap when it fits ---------- */
   function hammer(host, { img, strikes = 7, theme = 'forge', calm, keys, onSound }) {
@@ -191,5 +130,5 @@ const Craft = (() => {
     return { press: () => { const w = W(), h = w * img.height / img.width; for (let i = 0; i < 9; i++) wipe((st.w - w) / 2 + w * (0.38 + 0.62 * (kp % 14) / 13), st.h / 2 - h / 2 + h * i / 8); kp++; left = count() / all; }, result: new Promise(d => { done = d; }) };
   }
 
-  return { hone, hammer, heat, rub, STONE, probe: null, test: null };
+  return { hammer, heat, rub, STONE, clamp, text, round, finish, quick, probe: null, test: null };
 })();

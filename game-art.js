@@ -327,7 +327,14 @@ const GameArt = (() => {
     })().catch(() => ''));
     return maskCache.get(key);
   }
-  async function drawKnife(id, width) {
+  /* The same drawing, smooth and large, for the sharpening and forging scenes. */
+  const bigCache = new Map();
+  function bigKnife(id, width = 720) {
+    const key = id + width;
+    if (!bigCache.has(key)) bigCache.set(key, drawKnife(id, width, true).catch(() => null));
+    return bigCache.get(key);
+  }
+  async function drawKnife(id, width, smooth = false) {
     const art = GAME_DATA.knives[id]?.art;
     const sym = document.getElementById(art && KNIFE_ART[art[0]] ? knifeSymbol(art[0], art[1]) : `knife-${art ? art[0] : id}`);
     const waves = art && !KNIFE_ART[art[0]] && GAME_DATA.knives[id].tier === 3;     // no Damascus drawing: add the pattern here
@@ -353,6 +360,7 @@ const GameArt = (() => {
     const cv = canvas(width + 2, h + 2);
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.drawImage(img, 1, 1, width, h);
+    if (smooth) return cv;
     const d = c.getImageData(0, 0, cv.width, cv.height);
     for (let i = 0; i < d.data.length; i += 4) {
       if (waves && Math.min(d.data[i], d.data[i + 1], d.data[i + 2]) > 195) {
@@ -362,9 +370,15 @@ const GameArt = (() => {
       d.data[i + 3] = d.data[i + 3] > 105 ? 255 : 0;
       for (let j = 0; j < 3; j++) d.data[i + j] = Math.round(d.data[i + j] / 20) * 20;
     }
+    const { rust, snapped } = GAME_DATA.knives[id] || {};
+    if (rust || snapped) for (let i = 0; i < d.data.length; i += 4) {
+      const x = i / 4 % cv.width, y = Math.floor(i / 4 / cv.width), p = d.data;
+      if (snapped && x > cv.width * 0.86 + ((y * 5) % 4)) p[i + 3] = 0;
+      if (rust && x > cv.width * 0.36 && p[i + 3] && Math.max(p[i], p[i + 1], p[i + 2]) > 70 && (x * 7 + y * 13 + ((x * y) % 5)) % 9 > 1) { const k = 0.75 + ((x * 3 + y * 5) % 4) * 0.12; p[i] = 150 * k; p[i + 1] = 82 * k; p[i + 2] = 46 * k; }
+    }
     c.putImageData(d, 0, 0);
     return cv.toDataURL();
   }
 
-  return { canvas, person, food, tile, tree, building, roomTile, theme, knife, bladeMask, shade };
+  return { canvas, person, food, tile, tree, building, roomTile, theme, knife, bigKnife, bladeMask, shade };
 })();

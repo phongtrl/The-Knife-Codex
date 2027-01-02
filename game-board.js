@@ -90,7 +90,7 @@ const CutBoard = (() => {
 
   /* ---------- The stage: canvas, pointer, trail, juice and words ---------- */
   const TRAIL = [['#ffffff', '#9fd8ff'], ['#ffffff', '#6ab8ff'], ['#ffffff', '#ff8ad0', '#8a9cff', '#6ee8c0'], ['#fffbe0', '#ffc21a', '#ff8a1a']];
-  function stage(host, { calm = false, tier = 0, dark = false } = {}) {
+  function stage(host, { calm = false, tier = 0, dark = false, back = null } = {}) {
     const cv = document.createElement('canvas'), c = cv.getContext('2d');
     host.append(cv);
     const st = { cv, c, w: 0, h: 0, t: 0, items: [], drops: [], words: [], trail: [], path: null, live: true, shake: 0, onFrame: null, onMove: null, onStroke: null, over: null };
@@ -98,12 +98,12 @@ const CutBoard = (() => {
     fit();
     const spot = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     let id = null;
-    cv.addEventListener('pointerdown', e => { if (id !== null || e.button > 0) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; cv.setPointerCapture?.(id); const p = spot(e); st.path = [p]; st.trail.push({ p, t: st.t, start: true }); });
+    cv.addEventListener('pointerdown', e => { if (id !== null || e.button > 0) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; cv.setPointerCapture?.(id); const p = spot(e); st.path = [p]; if (!back) st.trail.push({ p, t: st.t, start: true }); st.onDown?.(p); });
     cv.addEventListener('pointermove', e => {
       if (e.pointerId !== id || !st.path) return;
-      for (const ev of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(ev), last = st.path?.[st.path.length - 1]; if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) < 2) continue; st.path.push(p); st.trail.push({ p, t: st.t }); st.onMove?.(last, p); }
+      for (const ev of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(ev), last = st.path?.[st.path.length - 1]; if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) < 2) continue; st.path.push(p); if (!back) st.trail.push({ p, t: st.t }); st.onMove?.(last, p); }
     });
-    const up = e => { if (e.pointerId !== id) return; id = null; const path = st.path; st.path = null; if (path && path.length > 1) st.onStroke?.(path); };
+    const up = e => { if (e.pointerId !== id) return; id = null; st.onUp?.(); const path = st.path; st.path = null; if (path && path.length > 1) st.onStroke?.(path); };
     ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, up));
     cv.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -113,6 +113,7 @@ const CutBoard = (() => {
 
     function backdrop() {
       const { w, h } = st;
+      if (back) { back(c, w, h, st.t); return; }
       if (dark) {
         const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1d2740'); g.addColorStop(0.65, '#35446a'); g.addColorStop(1, '#7a4a3c'); c.fillStyle = g; c.fillRect(0, 0, w, h);
         c.fillStyle = 'rgba(255,255,255,0.045)'; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(w * ((i * 0.37 + 0.12) % 1), h * ((i * 0.23 + 0.1) % 0.8), 34 + i * 9, 0, 7); c.fill(); }

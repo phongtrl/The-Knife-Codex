@@ -48,7 +48,7 @@
   /* Finish every quest in a town and its master gives you this legend. */
   D.townLegend = { sakai: 'yanagiba', echizen: 'nakiri', seki: 'gyuto', sanjo: 'deba', tokyo: 'lib-sobakiri', solingen: 'lib-german-chef-s-knife', thiers: 'lib-french-chef-s-knife', sheffield: 'lib-carving-knife' };
 
-  D.base = id => id.split('+')[0];
+  D.base = id => K[id]?.base || id.split('+')[0];
   D.bases = Object.keys(legends);
   for (const id of D.bases) {
     const k = K[id], worth = k.price || 1000;

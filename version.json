@@ -3,6 +3,20 @@
   "builtAt": "",
   "history": [
     {
+      "version": "4.0",
+      "date": "2027-01-02",
+      "title": "The Broken Knife",
+      "changes": [
+        "Knife Journey has a real story: restore a broken knife town by town, and find out who made it and who broke it. Your choices change the people you meet and how it ends",
+        "Every town has its own problem to solve, from a cold forge to a boat in the ice",
+        "New sharpening: move the knife on the stone, hold the angle, and feel for the burr",
+        "Forge your own knives. Choose shape, build, steel and finish, hammer, quench and sharpen, and give it a name",
+        "The game and the Codex work together: read about a knife to cut better with it, and about a steel to forge with it",
+        "A town map you can tap to walk, a journal, and a link to challenge a friend to beat your score",
+        "A new look: petals, leaves and snow, smoke from the chimneys, faces when people talk, and evening and night that follow your own clock"
+      ]
+    },
+    {
       "version": "3.4",
       "date": "2027-01-02",
       "title": "Point to walk",

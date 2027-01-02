@@ -116,6 +116,10 @@ const GameMusic = (() => {
       lose: () => [392, 349, 311, 262].forEach((f, i) => tone(ac, out, 'square', f, t + i * 0.16, 0.2, 0.05)),
       find: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(ac, out, 'pulse', f, t + i * 0.08, 0.25, 0.05)),
       door: () => { tone(ac, out, 'triangle', 190, t, 0.09, 0.12, 0.6); tone(ac, out, 'triangle', 140, t + 0.13, 0.11, 0.1, 0.6); },
+      clang: () => { [1320, 1980, 2640].forEach((f, i) => tone(ac, out, 'triangle', f * (0.98 + Math.random() * 0.04), t, 0.5 - i * 0.12, 0.07)); hit(ac, out, t, 0.05, 0.12); },
+      knock: () => { tone(ac, out, 'triangle', 210, t, 0.1, 0.16, 0.5); hit(ac, out, t, 0.04, 0.08, true); },
+      steam: () => { hit(ac, out, t, 1.1, 0.14); hit(ac, out, t + 0.1, 0.9, 0.1, true); },
+      scrub: () => hit(ac, out, t, 0.08, 0.05),
       count: () => tone(ac, out, 'square', 660, t, 0.1, 0.05) }[name] || (() => {}))();
   }
   return {

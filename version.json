@@ -3,6 +3,18 @@
   "builtAt": "",
   "history": [
     {
+      "version": "5.1.2",
+      "date": "2027-01-02",
+      "title": "Two hands, the NAIFU grip",
+      "changes": [
+        "Sharpening now shows both hands, held the way NAIFU does it",
+        "One hand on the handle: three fingers around it, the pointing finger flat along the back and the thumb pressing on the heel",
+        "The other hand presses with two fingers on the blade. The hands switch when you turn the knife",
+        "The arms now come from your side of the stone",
+        "The dark film and the water on the stone look softer and more real"
+      ]
+    },
+    {
       "version": "5.1.1",
       "date": "2027-01-02",
       "title": "Time to think",

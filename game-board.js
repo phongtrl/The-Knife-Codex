@@ -240,9 +240,9 @@ const CutBoard = (() => {
   }
 
   /* One dish: three lines to follow. Resolves to { q, perfect }. */
-  function dish(host, { kind, speed = 1, easy = 1, calm, tier, keys }) {
+  function dish(host, { kind, speed = 1, easy = 1, calm, tier, keys, onCut }) {
     const st = stage(host, { calm, tier });
-    return { press: () => st.key?.(), result: new Promise(done => lines(st, { kind, cuts: 3, speed: calm ? speed * 0.6 : speed, easy, keys,
+    return { press: () => st.key?.(), stop: () => st.end(), result: new Promise(done => lines(st, { kind, cuts: 3, speed: calm ? speed * 0.6 : speed, easy, keys, onCut,
       done: r => setTimeout(() => { st.end(); done({ q: r.reduce((a, b) => a + b, 0) / r.length, perfect: r.filter(x => x >= 0.9).length }); }, 450) })) };
   }
 

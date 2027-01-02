@@ -380,24 +380,42 @@
   }
 
   /* Show choices: [{ label, html, off, value }]. Resolves to the value, or null on B. */
-  function choose(items, { back = 'Back', wide = false } = {}) {
+  /* confirm: a function that says what the big button does, as in "Use the
+     Santoku". Then the first tap only picks, and you can still change your mind. */
+  function choose(items, { back = 'Back', wide = false, confirm = null, hint = 'Tap a knife to pick it' } = {}) {
     const box = el('g-choice');
     box.hidden = false; box.classList.toggle('wide', wide);
     box.innerHTML = items.map((it, i) => `<button type="button" data-i="${i}"${it.off ? ' aria-disabled="true"' : ''}>${it.html || escapeHtml(it.label)}</button>`).join('')
-      + (back ? `<button type="button" data-i="-1" class="g-back">${back}</button>` : '');
+      + (confirm ? `<div class="g-confirm">${back ? `<button type="button" data-i="-1" class="g-back">${back}</button>` : ''}<button type="button" class="g-use" aria-disabled="true">${hint}</button></div>` : back ? `<button type="button" data-i="-1" class="g-back">${back}</button>` : '');
+    box.classList.toggle('picks', !!confirm);
     paintKnives(box);
     box.scrollTop = 0;
     return new Promise(done => {
-      const end = v => { box.onclick = null; onA = onB = null; box.hidden = true; box.innerHTML = ''; cv.focus({ preventScroll: true }); done(v); };
+      const end = v => { box.onclick = box.onpointerdown = null; box.classList.remove('picks'); onA = onB = null; box.hidden = true; box.innerHTML = ''; cv.focus({ preventScroll: true }); done(v); };
+      // A tap that was meant for the screen before this one does not count.
+      const born = performance.now(); let fresh = false, picked = null, since = 0;
+      box.onpointerdown = () => { fresh = performance.now() - born > 320; };
+      const use = box.querySelector('.g-use');
       box.onclick = e => {
-        const b = e.target.closest('[data-i]');
+        if (e.isTrusted && e.detail > 0 && !fresh) return;
+        const b = e.target.closest('[data-i], .g-use');
         if (!b || b.getAttribute('aria-disabled')) return;
+        if (b === use) { if (performance.now() - since > (e.isTrusted || keyMode ? 250 : 0)) end(items[picked].value ?? picked); return; }
         const it = items[+b.dataset.i];
+        if (confirm && it) {
+          if (picked !== +b.dataset.i) { since = performance.now(); GameMusic.sound('count'); }
+          picked = +b.dataset.i;
+          box.querySelectorAll('[data-i]').forEach(x => { const on = x === b; x.classList.toggle('picked', on); if (+x.dataset.i >= 0) x.setAttribute('aria-pressed', on); });
+          use.innerHTML = confirm(it.value ?? picked); use.removeAttribute('aria-disabled');
+          if (keyMode) use.focus({ preventScroll: true });
+          b.scrollIntoView({ block: 'nearest' });
+          return;
+        }
         end(it ? (it.value ?? +b.dataset.i) : null);
       };
       onA = () => { const f = box.contains(document.activeElement) ? document.activeElement : box.querySelector('button:not([aria-disabled])'); f?.click(); };
       onB = back ? () => end(null) : null;
-      box.querySelector('button:not([aria-disabled])')?.focus({ preventScroll: true });
+      if (!confirm || keyMode) box.querySelector('button:not([aria-disabled])')?.focus({ preventScroll: true });
     });
   }
   const ask = async (text, who, labels, back) => { await say(text, who, true); return choose(labels.map((label, i) => ({ label, value: i })), { back }); };
@@ -429,10 +447,13 @@
   function slicing(label, { kind, speed, easy, tier }) {
     const box = el('g-choice');
     box.hidden = false; box.classList.remove('wide');
-    box.innerHTML = `<div class="g-board"><p>${escapeHtml(label)}<span>${HINT()}</span></p><div class="g-cutting"></div></div>`;
-    const b = CutBoard.dish(box.querySelector('.g-cutting'), { kind, speed, easy, calm: calm.matches, tier, keys: () => keyMode });
+    box.innerHTML = `<div class="g-board"><p><b>${escapeHtml(label)}</b><span>${HINT()}</span><button type="button" class="g-swap">Change knife</button></p><div class="g-cutting"></div></div>`;
+    const swap = box.querySelector('.g-swap');
+    const b = CutBoard.dish(box.querySelector('.g-cutting'), { kind, speed, easy, calm: calm.matches, tier, keys: () => keyMode, onCut: () => { swap.hidden = true; onB = null; } });
     onA = () => { if (CutBoard.probe.off !== null) b.press(); };      // the first key only shows the blade
-    return b.result.then(r => { onA = null; box.hidden = true; box.innerHTML = ''; return r; });
+    // Until the first cut you can still take another knife: then it is null.
+    const other = new Promise(no => { onB = swap.onclick = () => { b.stop(); no(null); }; });
+    return Promise.race([b.result, other]).then(r => { onA = onB = null; box.hidden = true; box.innerHTML = ''; return r; });
   }
 
   /* ---------- Chef challenges: minigames ---------- */
@@ -629,7 +650,7 @@
     if (nicks.length) await craft('feel', 'Check the edge', { img: await A.bigKnife(knife), nicks });
     const known = (Craft.found || []).slice(), rank = rankOf().n;
     await say('What do you start with?', '', true);
-    const id = await choose(D.stones.filter(s => hasStone(s.id) && s.id !== 'truing').map(s => ({ value: s.id, html: stoneRow(s, s.tier === 'tool' ? 'Tool' : `${level(s.tier).name}: ${level(s.tier).stage.toLowerCase()}`) })), { wide: true, back: 'Not now' });
+    const id = await choose(D.stones.filter(s => hasStone(s.id) && s.id !== 'truing').map(s => ({ value: s.id, html: stoneRow(s, s.tier === 'tool' ? 'Tool' : `${level(s.tier).name}: ${level(s.tier).stage.toLowerCase()}`) })), { wide: true, back: 'Not now', hint: 'Tap to pick one', confirm: k => `Use the ${stoneOf(k).name.toLowerCase()}` });
     if (id === null) return false;
     const right = fits(kind, stoneOf(id));
     await say(right ? kind.why : `That is not the right one for this. ${kind.why}`);
@@ -653,13 +674,13 @@
   async function sharpenOwn() {
     for (;;) {
       await say(`Your finest stone takes an edge to ${cap()}%. Which knife?`, '', true);
-      const id = await choose(knifeIds().map(k => ({ value: k, off: G.knives[k] >= cap(), html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back: 'Done' });
+      const id = await choose(knifeIds().map(k => ({ value: k, off: G.knives[k] >= cap(), html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back: 'Done', confirm: k => `Sharpen ${escapeHtml(knifeName(k))}` });
       if (!id) return;
       for (;;) {
         const edge = G.knives[id], best = bestStone(edge);
         await say(`${knifeName(id)} is ${Math.round(edge)}% sharp. Which stone?`, '', true);
         const mine = D.stones.filter(s => s.cap && hasStone(s.id)).sort((a, b) => (b.id === best) - (a.id === best));
-        const pickId = await choose(mine.map(s => ({ value: s.id, off: s.cap <= edge, html: `${stoneRow(s, s.cap <= edge ? 'Too rough for this edge now' : edge < s.start ? `Helps little: the knife needs ${s.start}% first` : `Up to ${s.cap}%`, s.id === best ? ' <b class="g-best-tag">Best now</b>' : '')}` })), { wide: true, back: 'Another knife' });
+        const pickId = await choose(mine.map(s => ({ value: s.id, off: s.cap <= edge, html: `${stoneRow(s, s.cap <= edge ? 'Too rough for this edge now' : edge < s.start ? `Helps little: the knife needs ${s.start}% first` : `Up to ${s.cap}%`, s.id === best ? ' <b class="g-best-tag">Best now</b>' : '')}` })), { wide: true, back: 'Back', hint: 'Tap a stone to pick it', confirm: k => `Use the ${stoneOf(k).name.toLowerCase()}` });
         if (pickId === null) break;
         const s = stoneOf(pickId), rank = rankOf().n, pct = await strokes(0.95, pickId, id);
         const now = Math.round(Math.max(edge, edge < s.start ? Math.min(s.cap, edge + 4 + 10 * pct) : s.cap * (0.8 + 0.2 * pct)));
@@ -715,10 +736,12 @@
   /* Pick a knife for one food and make the cut. Returns { pts, m } or null. */
   async function cut(tag, food, speed = 1, back = null) {
     const ids = knifeIds();
-    const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back });
+    const id = await choose(ids.map(k => ({ value: k, html: `${knifeImg(k)}<span>${nameTag(k)}</span>${sharpBar(G.knives[k])}` })), { wide: true, back, confirm: k => `Cut with ${escapeHtml(knifeName(k))}` });
     if (!id) return null;
+    const done = await slicing(knifeName(id), { kind: food.icon, speed, easy: powerOf(id).zone / D.rarity[0].zone, tier: tierOf(id) });
+    if (!done) return cut(tag, food, speed, back);
     const m = D.knives[id].m[tag] || 0, sharp = G.knives[id], rare = powerOf(id), known = studied(id) ? 3 : 0;
-    const { q, perfect } = await slicing(knifeName(id), { kind: food.icon, speed, easy: rare.zone / D.rarity[0].zone, tier: tierOf(id) });
+    const { q, perfect } = done;
     G.knives[id] = Math.max(5, sharp - rare.wear * (G.keen[id] > 0 ? 0.5 : 1) - (m === 0 ? 8 : 0));
     if (G.keen[id] > 0) G.keen[id]--;
     if (m === 3) G.stats.match++;
@@ -1516,7 +1539,7 @@
     const next = D.rolls[G.roll + 1];
     if (!next) { await say('You already have the biggest chest in the world!', p.name); return; }
     await say(`You carry a ${D.rolls[G.roll].name.toLowerCase()} for ${capacity()} knives.`, p.name, true);
-    const a = await choose(D.rolls.slice(G.roll + 1).map((r, i) => ({ value: i + 1, off: i > 0, html: `<span>${r.name}<small>${i ? 'Buy the smaller one first' : `Holds ${r.cap} knives`}</small></span><em>${yen(r.price)}</em>` })), { wide: true });
+    const a = await choose(D.rolls.slice(G.roll + 1).map((r, i) => ({ value: i + 1, off: i > 0, html: `<span>${r.name}<small>${i ? 'Buy the smaller one first' : `Holds ${r.cap} knives`}</small></span><em>${yen(r.price)}</em>` })), { wide: true, hint: 'Tap to pick it', confirm: () => `Buy it for ${yen(next.price)}` });
     if (!a) return;
     if (G.yen < next.price) { await say(`That one is ${yen(next.price)}. Come back when you have earned it.`, p.name); return; }
     G.yen -= next.price; G.roll++; hud();

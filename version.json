@@ -3,6 +3,17 @@
   "builtAt": "",
   "history": [
     {
+      "version": "5.1.1",
+      "date": "2027-01-02",
+      "title": "Time to think",
+      "changes": [
+        "Choosing a knife or a whetstone now takes two steps: tap to pick it, then confirm with the red button. Until then you can pick another",
+        "Changed your mind on the cutting board? Tap Change knife before the first cut",
+        "Buying a bigger roll asks first too",
+        "Lists ignore taps in the first moment, so a quick tap through a conversation no longer picks something"
+      ]
+    },
+    {
       "version": "5.1",
       "date": "2027-01-02",
       "title": "A real hand and real paper",
